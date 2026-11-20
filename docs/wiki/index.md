@@ -300,6 +300,70 @@ verified by per-host toplevel derivation-path equality. Decision recorded in
   migration) it evaluates fully on x86_64 and is skipped by `just check`
   merely for the system mismatch.
 
+## rclone Filen mount tuning (2026-11-18, rolled out 2026-11-19)
+
+Purpose: review the option change in commit `c54af97` ("Performance tweaking on
+the filen backend") on the nextcloud filen mount — what each knob does for the
+`type = filen` backend, its default, and the expected impact. Verdict accepted;
+the tuning is now a shared helper profile applied to **every Filen mount**.
+
+**Bottom line:** rclone is **1.75.2** (nixpkgs rev `ac6b2166…`) with
+filen-sdk-go v0.0.39; Filen moves data in fixed **1 MiB HTTP requests** and
+prices every path lookup at one POST per segment. **Measured on `mrpotatohead`
+(2026-11-19): one `/v3/…` API call costs ~190-215 ms of server-side work**, so
+the cost of an operation is `requests × ~200 ms` and no bandwidth or rate-limit
+knob matters (curl to the same host: RTT ~40 ms, TTFB 136 ms). The original
+prediction — that removing `--tpslimit=16` was the dominant win — is
+**retracted**: at ~200 ms per call a sequential mount runs at ~4 req/s and
+never reaches the 16/s bucket. Also retracted: an early "deep-path metadata
+-13%" reading, which cannot exist (the benchmark lists each directory once in a
+fresh process, so `dir-cache-time`/`attr-timeout` cannot bind) — a 4-pass run
+then measured the harness's noise floor at ~1.6x by comparing two profiles that
+differ only in `--buffer-size`. Nothing regressed across 7 passes; the durable
+wins are `--vfs-write-back=30s` (smaller unuploaded window) and explicit
+`vfs-cache-max-size` per mount. Paperless (SFTP) uses `cacheMode = "writes"` for
+**disk**, not latency: `full` streams into a sparse cache and would duplicate a
+read-once PDF archive onto woody's root disk.
+
+### Pages
+
+- [Verdict synthesis](syntheses/filen-mount-tuning-change.md) — per-flag table
+  with defaults, verdict and evidence strength, the rollout (profiles, per-mount
+  overrides, cache caps), residual risks, ranked next steps.
+- [Borg repository transport](concepts/borg-backup-transport.md) — why borg
+  repos must not live on a FUSE mount (rclone's `fsync` is a success-returning
+  no-op), migration order, NFS `nolock` caveat.
+- [Request mechanics](concepts/rclone-filen-mount-tuning.md) — 1 MiB cost model,
+  read path (sequential 1 MiB GETs, `--vfs-read-chunk-streams` is the only
+  multiplier), write path (two upload paths, 16-way chunks ≥256Mi), why
+  `--tpslimit` is global but never bound here, `writes` vs `full` cache modes,
+  metadata cache levers.
+
+### Sources
+
+- [rclone 1.75.2 Filen backend](sources/rclone-1.75.2-filen.md) — version proof
+  from the flake, flags, request-per-operation table, SDK v0.0.39 code facts,
+  pacer/tpslimit wiring, capabilities (BLAKE3, server-side move, no copy).
+- [mount/VFS flag defaults](sources/rclone-vfs-mount-flags.md) — defaults and
+  semantics from binary + docs + source; `transfers` = writeback only;
+  `args2env` is a mount-helper option; `daemon-wait=0` skips readiness wait.
+- [Filen service](sources/filen-service.md) — API guide (1 MiB chunks, hosts,
+  empty-file contradiction), no published rate limits, CLI politeness knobs,
+  unhandled 429s, field reports (crypt 3 MiB/s, Quad9 DNS failure).
+
+### Open uncertainties
+
+- The harness has now been run (7 passes, 3 profiles) and set a **~1.6x noise
+  floor** on this backend: most per-flag effects are below it and stay
+  unmeasured. `--transfers` throughput is still unmeasured because
+  `small-write-flush` never timed the upload (see the synthesis).
+- Filen publishes no rate limits and rclone 1.75.2 has no status-aware 429
+  handling, so the safe `transfers × upload_concurrency` product is unknown;
+  watch logs for 429/"Cannot unmarshal" errors after deploy.
+- The SFTP mounts were left alone except paperless, where `cacheMode` is now
+  `writes`; their `tpslimit` is inert (HTTP-only flag) and dropping it is
+  cosmetic.
+
 ## Conventions
 
 - Claims in concept/synthesis pages cite the source pages inline.

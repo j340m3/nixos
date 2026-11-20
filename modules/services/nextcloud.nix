@@ -250,6 +250,7 @@
       fileSystems."/mnt/filen/services/nextcloud" = inputs.self.lib.rcloneMount {
         device = "filen:services/nextcloud";
         configPath = config.sops.secrets."filen/nextcloud.conf".path;
+        profile = "filen-service";
         uid = config.users.users.nextcloud.uid;
         gid = toString config.users.groups.nextcloud.gid;
         options = [
@@ -258,17 +259,13 @@
           #"auto"
           "syslog"
           #"x-systemd.automount"
-          "dir-cache-time=1h"
           "allow-non-empty"
           "daemon-wait=0"
-          "vfs-cache-min-free-space=2G"
           "vfs-fast-fingerprint"
           "vfs-links"
-          "buffer_size=8M"
-          "transfers=8"
-          "vfs-write-back=30s" # write changes after one hour
-          "vfs-cache-max-age=24h" # Retain cached files for up to 24 hours
-          "attr-timeout=30s"
+          "vfs-cache-max-size=8G" # 60 GB disk: never let the cache fill it
+          "buffer_size=8M" # per-open read window; 2 GB RAM, many concurrent previews
+          "filen-upload-concurrency=4" # big-file only; bounds in-flight chunk POSTs
           #"vfs-read-chunk-size=32M" # Start with 32MB chunks for faster initial reads
           #"vfs-read-chunk-size-limit=1G" # Allow chunk size to grow up to 1GB for large files
           #"vfs-cache-poll-interval=30s"

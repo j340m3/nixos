@@ -946,3 +946,156 @@ address or alert command - not monitoring") — md0 (RAID1, 2× NVMe) was
 unmonitored and this was the source of the old MAILADDR eval warning. Fixed
 with PROGRAM → generated mdadm-alert script posting to the telegram group
 (same sops secrets as notify-telegram@); deploys with the next rebuild.
+
+## 2026-11-18 — rclone Filen mount tuning change researched [rclone] [filen]
+
+Compiled the decision-grade answer for commit `c54af97` ("Performance tweaking on
+the filen backend", nextcloud mount). rclone shipped by the pin is **1.75.2**
+with filen-sdk-go **v0.0.39**; the backend is present since 1.73 and has no
+filen-specific rate-limit/chunk flags. Code facts that decide the review: Filen
+moves data in **1 MiB HTTP requests** (one GET/POST per chunk, downloads strictly
+sequential per file), path lookups cost **one POST per path segment**, uploads
+either stream sequentially (`Put`) or use 16 parallel chunks
+(`--filen-upload-concurrency`) via rclone's multi-thread copy, `--transfers` in a
+mount bounds **only** writeback uploads, and `--tpslimit` is a **process-global**
+transport token bucket — so the old `tpslimit=16` was a hard ≈16 MiB/s /
+16-ops-per-second cap, and its removal is the change's dominant win. Verdicts:
+helps = tpslimit removal (strong), transfers 1→8 (mechanism strong, magnitude
+unmeasured), write-back 30s (durability), dir-cache-time 1h (metadata, cost:
+staleness, Filen has no ChangeNotify); neutral = buffer_size 8M, removal of
+read-chunk-size 32M/1G (no request-count change at 1 MiB wire chunks), and
+`vfs-fast-fingerprint` (hash is free in listing metadata); small help with a
+documented truncation window = attr-timeout 30s. Flagged for follow-up: the
+postgres mount still carries the old set including `tpslimit=16`; worst case
+in-flight chunks are 8×16=128 with no throttle; 429s are unhandled by the SDK.
+
+## 2026-11-19 — rclone Filen tuning rolled out as helper profiles [rclone] [filen] [borg]
+
+Acted on the previous day's verdict. `modules/nix/lib/rclone-mount.nix` gained a
+`profile` argument with two values and a `cacheMode` argument (the base
+`vfs-cache-mode` became `=writes`-capable after paperless briefly rendered two
+`vfs-cache-mode` entries, which only worked by flag ordering). `filen-service`
+= dir-cache 1h, attr-timeout 30s, write-back 30s, cache max-age 24h, min-free 2G,
+transfers 8, no tpslimit; `filen-user` = 5m dir-cache, attr-timeout 5s, transfers
+8. Applied to nextcloud and postgres (both hosts) as `filen-service`, rex as
+`filen-user`; every Filen mount got an explicit `vfs-cache-max-size` (8G
+nextcloud, 4G postgres, 2G rex) because until now the only brake was
+`vfs-cache-min-free-space` on a 60 GB VPS. Per-mount `filen-upload-concurrency`
+caps the 8×16=128 burst (4 nextcloud, 8 postgres). SFTP mounts untouched except
+paperless, which got `cacheMode = "writes"` and lost `tpslimit=16` so previews
+stream from the first chunk. Supplied `scripts/rclone-bench.sh` (plan-by-default
+A/B old-vs-new on throwaway mounts of the same remote, byte budget, writes
+confined to `filen:services/rclone-bench`) — not yet run.
+
+Major finding while checking the borg leg: **rclone's FUSE `fsync` returns
+success and does nothing** (`cmd/mount/file.go:94`, `vfs/file.go:658` — "we don't
+do anything except return OK"), so with `vfs-write-back` a repo on an rclone
+mount can lose segments that borg and the kernel both reported durable. The
+user's `/mnt/nas/borgbackup` mount (SFTP to the Synology) is not yet in use and
+has no data, so the transport is still free: migrate over NFS or SMB and leave
+the repo paths in `borg-server.nix` unchanged. Off-site `rclone copy` stays as
+is (`--transfers` raised 4→8) — it is not a mount and does its own transfer
+loop. Recorded in [concepts/borg-backup-transport](concepts/borg-backup-transport.md),
+with the migration-order trap (an early timer creates fresh empty repos at the
+automount) and the DSM `nolock` caveat.
+
+## 2026-11-19 (cont.) — bench harness hardened, `--seed` added [rclone] [filen]
+
+First two real runs of `scripts/rclone-bench.sh` on `mrpotatohead` aborted, both
+in the harness rather than the mounts. Fixed: `timed()` leaked the measured
+command's stdout into the millisecond field (a directory listing became a
+"Ungültige Zahl" and `set -e` killed the run); `--big-file` only resolved
+against the mount root, not the sample path; `--sample-depth` was hardcoded to
+1, which silently samples nothing in Nextcloud's bucketed preview dirs; all
+three unmount sites assumed `fusermount`, which does not exist on that host's
+root PATH (NixOS ships `fusermount3` in `/run/wrappers/bin`) — now one resolver
+(`$FUSERMOUNT` → `fusermount3` → `fusermount` → wrapper paths → `umount`) behind
+one `umount_mnt()`. `--big-file` now refuses absolute paths with an explanation,
+because it names an object inside the remote.
+
+Added `--seed`: the harness builds an incompressible corpus once (300 × 32 KiB
+files sliced from one random block at distinct offsets so Filen's dedupe cannot
+make one read cheaper than another, plus one 64 MiB file), uploads it to
+`filen:services/rclone-bench/corpus`, and mounts *that* read-only instead of
+real data, so both profiles read identical bytes and runs stay comparable
+across days. Reuse is checked with `rclone size --json` (count + exact bytes);
+`--seed-force` regenerates, `--seed-clean` purges, sizes are tunable. Verified
+end to end against a local rclone remote: fresh upload, reuse, forced
+regeneration, and a size-mismatch replacement all behave, corpus sizes exact,
+staging dir removed by the trap. Still unmeasured: the actual A/B numbers.
+
+## 2026-11-19 (cont.) — Filen A/B measured; the tpslimit thesis is retracted [rclone] [filen]
+
+Three-pass A/B on `mrpotatohead` (`--seed --seed-layout deep --repeat 3
+--write`, medians, page cache dropped per profile, profile order alternated per
+pass). Headline: **one HTTP round trip to Filen takes ~250-300 ms**, so an
+operation costs `requests × 275 ms`. A cold 32 KiB open is ~1.65 s (6 requests),
+a 5-segment directory listing ~1.4 s.
+
+That kills the original verdict's centrepiece. `--tpslimit=16 --burst=32`
+permits one request per 62.5 ms; a sequential mount issues one every ~250 ms, so
+the bucket was never reached and removing it changed nothing measurable. The
+1.8× `big-read` "win" from the earlier single run was order bias (`old` always
+ran first): in this run both profiles track each other within a pass
+(7756 vs 7806 ms, then 4128 vs 3889 ms) while the *same* profile swings 2×
+between passes. Retracted in the synthesis, the concept page and the index.
+
+What survives: deep-path metadata improved 13% (30.2 s → 26.2 s) consistently,
+including in the pass where `new` ran first; writes improved ~22% (3/3 passes,
+high variance); no phase regressed. Added a `new16` profile (same as `new` but
+`--buffer-size 16M`) to isolate the one anomaly — `small-read-warm2` was slower
+for `new` in all three passes and `buffer_size` is the only differing flag with
+any plausible mechanism.
+
+Harness changes this round: `--repeat` with alternating order and a median
+table, page-cache drop before each profile (`--no-drop-caches` to keep it),
+`--seed-layout deep` as the default with a `corpus/<layout>/` path (the
+count+bytes reuse check cannot distinguish layouts — caught by testing), and a
+`metadata-deep-*` phase that lists the parent of each sampled file. Two bugs
+fixed: the median table read the note column instead of ms, and `seed_corpus`
+ignored the layout when building the remote path.
+
+## 2026-11-20 — `writes` vs `full` corrected; the 4-pass run sets the noise floor [rclone] [vfs]
+
+Two corrections, both to things I had asserted rather than measured.
+
+**`--vfs-cache-mode writes` does not buy latency.** I had claimed `full` blocks
+the first `open()` until the whole file is downloaded, so paperless was switched
+to `writes` to stream. Upstream says otherwise: `full` buffers reads into
+**sparse** files and "if an application only reads the starts of each file, then
+rclone will only buffer the start of the file"; it is "otherwise identical to
+`--vfs-cache-mode writes`". Time-to-first-byte is the same in both modes. The
+real reason paperless stays on `writes` is disk: that mount has no
+`--vfs-cache-max-size` (only `--vfs-cache-min-free-space=10G`), so `full` would
+retain every read-once PDF for up to 24 h and have OCR duplicate the whole
+archive onto woody's root disk. Recorded in the synthesis and in the concept
+page's new `--vfs-cache-mode` section.
+
+Also worth recording: `--tpslimit` lives in the HTTP transport
+(`fs/fshttp/http.go:627`), so it does nothing on the SFTP mounts
+(paperless/immich/rsyslog). Dropping it there is cosmetic, not a perf change.
+
+**The 4-pass `old,new,new16` run is a noise calibration, not a result.** `new`
+sat in the middle slot in all four passes while `old` and `new16` each took
+first twice and last twice, and passes 3-4 drifted uniformly faster than 1-2.
+The decisive evidence is `new` vs `new16`, which differ only in `--buffer-size`
+— a flag that cannot affect a directory listing — yet `metadata-deep-cold` split
+1.6x in a single pass (27514 vs 16802 ms) and `new16` beat `old` 4/4 on that
+phase. So the earlier "−13% deep metadata" claim is **retracted**; any per-phase
+delta below ~50% is uninterpretable on this backend.
+
+What survives: `small-write-local` favours the new profile 7/7 paired passes
+across both runs (median ratio ~0.77) with no established mechanism, and the
+durability argument for `vfs-write-back` 30s is semantic, not measured.
+
+**Harness bug found:** `small-write-flush` reported 166-980 ms for 200 dirty
+files, which is impossible — `old` runs `--transfers 1` against a ~40 ms RTT, so
+a real drain needs ≥8 s. The unmount gives up rather than awaiting writeback, so
+that phase never measured what it claims. Added a post-flush `rclone lsf | wc -l`
+check that warns when the files did not actually reach the remote. Until that is
+read, `--transfers` and `--vfs-write-back` throughput are unmeasured.
+
+Decision unchanged: deploy. Nothing regressed across 7 passes and 3 profiles, the
+change is simpler, and the cache is now explicitly bounded. `buffer_size=8M`
+stays on the 2 GB nextcloud VPS — the buffer deltas are all inside the noise the
+run itself established, and the RAM argument is real.

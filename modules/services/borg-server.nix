@@ -121,7 +121,7 @@
             script = ''
               rclone copy /mnt/nas/borgbackup "filen:backup/nas-borgbackup" \
                 --config ${config.sops.secrets."filen/postgres.conf".path} \
-                --transfers 4 --create-empty-src-dirs --stats-one-line --log-level INFO
+                --transfers 8 --create-empty-src-dirs --stats-one-line --log-level INFO
             '';
             onFailure = lib.mkIf config.systemd.services."notify-telegram@".enable
               [ "notify-telegram@%i.service" ];

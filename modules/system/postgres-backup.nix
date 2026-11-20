@@ -36,6 +36,7 @@
       fileSystems."/mnt/filen/services/postgres" = inputs.self.lib.rcloneMount {
         device = "filen:services/postgres";
         configPath = config.sops.secrets."filen/postgres.conf".path;
+        profile = "filen-service";
         uid = config.users.users.postgres.uid;
         gid = toString config.users.groups.postgres.gid;
         options = [
@@ -43,18 +44,15 @@
           #"nofail"
           "noauto"
           "x-systemd.automount"
-          #"dir-cache-time=24h"
-          "vfs-cache-min-free-space=2G"
           "vfs-fast-fingerprint"
           "vfs-links"
-          "transfers=16"
-          "vfs-write-back=1h" # write changes after one hour
-          "vfs-cache-max-age=24h" # Retain cached files for up to 24 hours
-          "vfs-read-chunk-size=32M" # Start with 32MB chunks for faster initial reads
-          "vfs-read-chunk-size-limit=1G" # Allow chunk size to grow up to 1GB for large files
+          "vfs-cache-max-size=4G" # 60 GB disk: cap the cache, keep 2G free
+          # Big sequential dumps are the one place upload_concurrency pays
+          # off; 8 still halves the 8x16 in-flight POST burst.
+          "filen-upload-concurrency=8"
           #"vfs-cache-poll-interval=30s"
-          "tpslimit=16"
-          "tpslimit-burst=32"
+          #"tpslimit=16"
+          #"tpslimit-burst=32"
           "log-level=INFO"
           "log-file=/var/log/rclone/filen/postgres.log"
           "dir-perms=0770"

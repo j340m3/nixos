@@ -37,11 +37,13 @@
     fileSystems."/mnt/filen/users/jeromeb" = inputs.self.lib.rcloneMount {
       device = "filen:users/jerome";
       configPath = config.sops.secrets."filen/jeromeb.conf".path;
+      profile = "filen-user";
       uid = config.users.users.jeromeb.uid;
       gid = toString config.users.groups.users.gid;
       options = [
         "noauto"
         "x-systemd.automount"
+        "vfs-cache-max-size=2G" # laptop VM: keep the cache bounded
         "log-level=INFO"
         "log-file=/var/log/rclone/filen/jeromeb.log"
       ];

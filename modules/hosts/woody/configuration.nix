@@ -271,14 +271,18 @@ in
         device = "paperless:paperless";
         sftpPath = "/volume1/borgbackup/paperless";
         configPath = "/etc/rclone-mnt.conf";
+        # Disk, not latency: under "full" every PDF that is read once for OCR
+        # stays in the cache (sparse, up to --vfs-cache-max-age=24h) until
+        # eviction, and the cache has no size cap here — only
+        # vfs-cache-min-free-space=10G. OCRing the archive would duplicate it
+        # onto woody's root disk. "writes" leaves read-only opens uncached.
+        cacheMode = "writes";
         uid = config.users.users.paperless.uid;
         gid = config.users.users.paperless.group;
         options = [
           #"_netdev"
           #"nofail"
-          "vfs-write-back=1m" # write changes after one hour
-          "tpslimit=16"
-          "tpslimit-burst=32"
+          "vfs-write-back=1m"
           "log-file=/var/log/rclone/paperless.log"
         ];
       };
@@ -314,10 +318,16 @@ in
       services.gvfs.enable = true;
 
       # Borg repos live on the NAS (improvement session 2026-11-12): one
-      # rclone mount for the repo tree; borg's transactional repo format
-      # tolerates a dropped mount mid-job (the job aborts and the alert
-      # fires — the repo stays consistent). Prerequisite after provisioning:
-      # /volume1/borgbackup/repos must exist on bergmannnas.
+      # mount for the repo tree. NOT YET MIGRATED, and this rclone mount is
+      # the wrong transport for a borg repo: rclone's FUSE fsync returns
+      # success without flushing to the remote (cmd/mount/file.go:94,
+      # vfs/file.go:658 both say "we don't do anything except return OK"),
+      # so borg cannot tell that acknowledged segments are still only in
+      # the local cache. A dropped mount surfaces as an I/O error and does
+      # abort the job, but a host crash does not. Migrate over NFS or SMB
+      # before moving any data here; the repo paths in borg-server.nix stay
+      # the same. Prerequisite after provisioning: /volume1/borgbackup/repos
+      # must exist on bergmannnas.
       fileSystems."/mnt/nas/borgbackup" = inputs.self.lib.rcloneMount {
         device = "immich:immich";
         sftpPath = "/volume1/borgbackup/repos";
