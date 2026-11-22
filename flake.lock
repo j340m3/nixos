@@ -958,11 +958,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794511119,
-        "narHash": "sha256-aqfCh7I+/Xikmf0BVPHjuA1lZMzv33D7qUfXdOz3JV8=",
+        "lastModified": 1795282687,
+        "narHash": "sha256-cp8bh66uqsTUTJIP4l7tQbhLEXR20i77OwKNMbNee2w=",
         "owner": "j340m3",
         "repo": "peerpatrol",
-        "rev": "035c1902d7feef2715e07c9b73aa9f34511b3bbc",
+        "rev": "7beb435967bdfbfd4e255b70fc65ad8d82a4a9ec",
         "type": "github"
       },
       "original": {
