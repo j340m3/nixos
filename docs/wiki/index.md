@@ -364,6 +364,79 @@ read-once PDF archive onto woody's root disk.
   `writes`; their `tpslimit` is inert (HTTP-only flag) and dropping it is
   cosmetic.
 
+## Captive portal circumvention (2026-11)
+
+Purpose: how to get usable connectivity on a network that only lets you reach a
+captive portal — DNS tunneling, resolver/hosts tricks, proxies and VPNs — and
+how to express each of them as a NixOS module. Research only; no Nix code is
+part of this batch.
+
+### Pages
+
+- [Captive portal circumvention](concepts/captive-portal-circumvention.md) —
+  the strategy ladder (network state → DNS tunnel → resolver tricks → proxy →
+  VPN), typical workflow, legal/security/reliability caveats.
+- [DNS tunneling with iodine](concepts/dns-tunneling-iodine.md) — server-side
+  subdomain delegation, client setup, performance and encryption caveats.
+- [Hosts and dnsmasq tricks](concepts/hosts-dns-tricks.md) — `extraHosts`,
+  `services.dnsmasq`, detection-endpoint overrides and split DNS.
+- [VPN and proxy patterns](concepts/vpn-proxy-patterns.md) — WireGuard,
+  OpenVPN, SSH SOCKS/HTTP proxies once a path exists.
+- [NixOS module patterns](concepts/nixos-captive-portal-modules.md) —
+  options/systemd/firewall/secrets structure for wrapping these tools.
+- [Approach comparison](syntheses/captive-portal-bypass-comparison.md) —
+  pros/cons table and the recommended client-side order.
+
+### Sources
+
+- [iodine](sources/iodine-dns-tunnel.md) — protocol, request types, `iodined`
+  setup, performance notes.
+- [dnsmasq](sources/dnsmasq.md) — forwarder/cache capabilities relevant to
+  portal handling.
+- [hosts file tricks](sources/hosts-file-tricks.md) — `networking.extraHosts`
+  and detection-domain overrides.
+- [VPN/proxy patterns](sources/vpn-proxy-captive-portal.md) — WireGuard,
+  OpenVPN, SSH `-D`.
+- [NixOS module patterns for networking](sources/nixos-module-patterns-networking.md)
+  — option/systemd/firewall idioms with iodine/dnsmasq examples.
+
+## Log analysis and store-and-forward (2026-11-04)
+
+Purpose: choose a reporting/analysis layer for the existing rsyslog archive
+without putting a search cluster on woody, and make the sender→woody path
+survive sleeps, roaming and crashes. **Recommendation:** keep rsyslog as the
+system of record, make sender queues durable, and put a small custom analyzer
+in front of the archive; Loki/Grafana is an optional search layer, not the
+reporting layer.
+
+### Pages
+
+- [Log analyzer stack choice](syntheses/log-analyzer-stack-choice.md) — the
+  recommendation, per-candidate rejection, strongest counter-argument, phased
+  rollout and decision gates.
+- [Log analysis stacks](concepts/log-analysis-stacks.md) — comparison of Loki,
+  Graylog, OpenObserve, OpenSearch+Vector and ClickHouse on reporting,
+  reliability, footprint and retention.
+- [Store-and-forward logging](concepts/store-and-forward-logging.md) —
+  journald/rsyslog/Vector/Alloy queues and buffers, crash durability, and
+  file-only sources.
+
+### Sources
+
+- [Loki retention/architecture](sources/loki-retention-architecture.md),
+  [Alloy `loki.write`](sources/alloy-loki-write.md),
+  [Graylog compatibility](sources/graylog-compatibility.md),
+  [OpenObserve](sources/openobserve.md),
+  [OpenSearch ISM](sources/opensearch-ism.md),
+  [ClickHouse TTL](sources/clickhouse-ttl.md).
+- [Vector buffering](sources/vector-buffering.md),
+  [rsyslog queues](sources/rsyslog-queues.md),
+  [systemd journald](sources/systemd-journald.md).
+- [Prometheus Alertmanager](sources/prometheus-alertmanager.md),
+  [Grafana alerting/reporting](sources/grafana-alerting-reporting.md),
+  [NixOS logging modules](sources/nixos-logging-modules.md) (this repo +
+  pinned nixpkgs).
+
 ## Conventions
 
 - Claims in concept/synthesis pages cite the source pages inline.

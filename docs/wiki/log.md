@@ -1099,3 +1099,24 @@ Decision unchanged: deploy. Nothing regressed across 7 passes and 3 profiles, th
 change is simpler, and the cache is now explicitly bounded. `buffer_size=8M`
 stays on the 2 GB nextcloud VPS — the buffer deltas are all inside the noise the
 run itself established, and the RAM argument is real.
+
+## 2026-11-22 — captive-portal and log-analysis research pages committed [wiki] [logging]
+
+Two research batches that had been sitting untracked in `docs/wiki/` are now in
+git and indexed.
+
+**Captive portal circumvention** — concept pages for the strategy ladder
+(network state → iodine DNS tunnel → hosts/dnsmasq tricks → proxy → VPN), the
+NixOS module structure that wraps each tool, and an approach-comparison
+synthesis; five source pages (iodine, dnsmasq, `/etc/hosts`, VPN/proxy, module
+patterns). Research only — no Nix code is part of this batch.
+
+**Log analysis and store-and-forward** (researched 2026-11-04) — the stack
+comparison (Loki/Alloy/Grafana, Graylog+OpenSearch, OpenObserve,
+OpenSearch+Vector, ClickHouse), the store-and-forward concept, and the hybrid
+recommendation: rsyslog stays the system of record, sender queues become
+crash-durable, a small custom analyzer produces the digest, and Loki/Grafana is
+an optional search layer rather than the reporting layer. Backed by twelve
+source pages.
+
+`just docs-check` is clean and both clusters now have index entries.
