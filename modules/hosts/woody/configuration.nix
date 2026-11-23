@@ -289,8 +289,18 @@ in
       # The ./_*.nix host-local glue (xrdp nas nofile firefox power
       # home-assistant) absorbed here and in the firewall folds above.
       services.xrdp.enable = true;
-      #services.xrdp.defaultWindowManager = "mate-session";
-      services.xrdp.defaultWindowManager = "startplasma-x11";
+      # Plasma 6.8 dropped the X11 session: plasma-workspace now builds
+      # startplasma-wayland only, so the previous startplasma-x11 value let
+      # xrdp authenticate and then kill the session. this host is reached over
+      # RDP only, so give xrdp an X11-native session. desktopManager.xfce
+      # (not modules/desktop/xfce.nix) on purpose: it installs the session and
+      # xfce4-session without enabling lightdm.
+      services.xserver.desktopManager.xfce.enable = true;
+      # plasma6 and xfce both set pinentryPackage at normal priority; woody
+      # imports both desktop managers, so the eval rejects the clash. keep
+      # KDE's pinentry (already in the closure; the XFCE session can use it).
+      programs.gnupg.agent.pinentryPackage = lib.mkForce pkgs.pinentry-qt;
+      services.xrdp.defaultWindowManager = "xfce4-session";
       services.xrdp.openFirewall = true;
       # xrdp logs every RDP callback at INFO; that produced ~1GB/week of
       # pointer addresses on the loghost.  WARNING is enough to troubleshoot.
