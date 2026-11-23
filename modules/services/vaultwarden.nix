@@ -46,6 +46,18 @@
         };
         backupDir = "/var/backup/vaultwarden";
       };
+
+      # earlyoom (mem.nix preferPatterns) and the 400M cgroup cap can kill
+      # vaultwarden during a memory spike. upstream sets Restart=always, but
+      # systemd's default start limit (5 starts in 10s, no RestartSec) turns a
+      # short burst of kills into a permanently dead service: the 502 on
+      # 2026-11-23 stayed until a manual restart. back off between restarts
+      # and widen the window so a transient spike self-heals.
+      systemd.services.vaultwarden = {
+        startLimitIntervalSec = 300;
+        startLimitBurst = 10;
+        serviceConfig.RestartSec = "5s";
+      };
       services.nginx = {
         enable = true;
 
