@@ -86,33 +86,38 @@ _: {
             first=''${failed%%"$nl"*}
             unit=''${first%% *}
             echo "upgrade-health: $unit failed"
-             # notify before deciding, so the guard refusal below is reported too.
-             # this waits for the notification rather than queueing it: we reboot
-             # immediately after the rollback, and systemd stops starting queued jobs
-             # during shutdown, so a queued alert is the one alert most likely to be
-             # lost. a failing notification is tolerated by the ||, and a hanging one
-             # is bounded by its own DefaultTimeoutStartSec, so it cannot hold up the
-             # rollback indefinitely.
-             ${pkgs.systemd}/bin/systemctl start "notify-telegram@$unit.service" ||
-               echo "upgrade-health: notification for $unit failed, continuing with the rollback"
-             # opt-in gate: when rollback is disabled, notify once and stay put.
-             if [ "${if config.upgradeHealth.rollback.enable then "1" else "0"}" != "1" ]; then
-               printf '%s\\n' "$failed" > "$guard/rolled-back-from"
-               echo "upgrade-health: rollback disabled, not rolling back"
-               exit 0
-             fi
+            # one alert per distinct failed set. this check is re-armed after
+            # every successful hourly nixos-upgrade even when nothing changed,
+            # so notifying before this guard meant a single permanently failed
+            # unit produced an alert every hour (woody's
+            # NetworkManager-ensure-profiles on 2026-11-23). record the set
+            # first; a healthy run clears it, so a relapse alerts again.
             # the guard is keyed on the failure, not on the generation: an hourly
             # autoUpgrade mints a new profile link every time even when the store
             # path is unchanged, so a generation key never matches and the host
             # would roll back and reboot every hour for as long as the unit is
             # broken.
             if [ "$(${pkgs.coreutils}/bin/cat "$guard/rolled-back-from" 2>/dev/null || true)" = "$failed" ]; then
-              echo "upgrade-health: already rolled back from this same set of failed units, not rolling back again"
-              exit 1
+              echo "upgrade-health: same failed set as last time, already reported, staying quiet"
+              exit 0
             fi
-            # record the failed units first, so a rollback that itself fails is not
-            # retried on every trigger
-            printf '%s\n' "$failed" > "$guard/rolled-back-from"
+            # record the failed units first, so a rollback or notification that
+            # itself fails is not retried on every trigger
+            printf '%s\\n' "$failed" > "$guard/rolled-back-from"
+            # notify before deciding about the rollback. this waits for the
+            # notification rather than queueing it: a rollback reboots
+            # immediately, and systemd stops starting queued jobs during
+            # shutdown, so a queued alert is the one alert most likely to be
+            # lost. a failing notification is tolerated by the ||, and a hanging
+            # one is bounded by its own DefaultTimeoutStartSec, so it cannot
+            # hold up the rollback indefinitely.
+            ${pkgs.systemd}/bin/systemctl start "notify-telegram@$unit.service" ||
+              echo "upgrade-health: notification for $unit failed, continuing with the rollback"
+            # opt-in gate: when rollback is disabled, notify once and stay put.
+            if [ "${if config.upgradeHealth.rollback.enable then "1" else "0"}" != "1" ]; then
+              echo "upgrade-health: rollback disabled, not rolling back"
+              exit 0
+            fi
             # --no-reexec: the re-exec path builds from /etc/nixos, which is stale
             # here; a rollback only needs nix-env on the system profile.
             ${pkgs.nixos-rebuild}/bin/nixos-rebuild --no-reexec --rollback switch
