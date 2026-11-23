@@ -89,8 +89,13 @@
         description = "Assemble the dotenv env file NetworkManager ensureProfiles needs";
         wantedBy = [ "NetworkManager-ensure-profiles.service" ];
         before = [ "NetworkManager-ensure-profiles.service" ];
-        after = [ "sops-nix.service" ];
-        requires = [ "sops-nix.service" ];
+        # No sops-nix.service dependency: this fleet runs the default
+        # sops.useSystemdActivation = false, so the sops secrets are written
+        # by the activation script before systemd starts at all and that unit
+        # does not exist. Requiring it made nm-wifi-env unstartable, so
+        # /run/nm-wifi.env was never created and every boot ended with
+        # NetworkManager-ensure-profiles failing on its missing EnvironmentFile
+        # (woody, 2026-11-23; upgrade-health then re-alerted every hour).
         serviceConfig = {
           Type = "oneshot";
           RemainOnExit = true;
