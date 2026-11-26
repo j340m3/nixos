@@ -307,6 +307,14 @@ in
       services.xrdp.extraConfDirCommands = ''
         substituteInPlace $out/sesman.ini --replace-fail 'LogLevel=INFO' 'LogLevel=WARNING'
         substituteInPlace $out/xrdp.ini --replace-fail 'LogLevel=INFO' 'LogLevel=WARNING'
+        # xrdp-sesman carries X-RestartIfChanged=false (restarting it would
+        # kill live RDP sessions), so switch-to-configuration skips it and the
+        # daemon keeps reading the config it started with.  Route the session
+        # launchers through the stable /etc/xrdp symlinks so even a stale
+        # sesman starts the current generation's window manager.
+        substituteInPlace $out/sesman.ini \
+          --replace-fail "$out/startwm.sh" /etc/xrdp/startwm.sh \
+          --replace-fail "$out/reconnectwm.sh" /etc/xrdp/reconnectwm.sh
       '';
 
       # Former ./_nas.nix.
