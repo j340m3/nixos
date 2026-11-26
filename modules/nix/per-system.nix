@@ -17,6 +17,8 @@
 
       # Lint staged files at commit time (installed into the devShell) and
       # the whole tree via `checks.pre-commit`.
+      # Vendored agent skills are third-party content; don't lint them.
+      vendoredSkills = [ "^\.agents/" ];
       preCommit = inputs.pre-commit-hooks.lib.${system}.run {
         src = inputs.self;
         hooks = {
@@ -25,10 +27,20 @@
           deadnix = {
             enable = true;
             args = [ "--no-lambda-pattern-names" ];
+            excludes = vendoredSkills;
           };
-          statix.enable = true;
-          shellcheck.enable = true;
-          ruff.enable = true;
+          statix = {
+            enable = true;
+            excludes = vendoredSkills;
+          };
+          shellcheck = {
+            enable = true;
+            excludes = vendoredSkills;
+          };
+          ruff = {
+            enable = true;
+            excludes = vendoredSkills;
+          };
         };
       };
     in
