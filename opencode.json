@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "edit", "resource": ".gitignore", "effect": "ask" },
+    { "action": "edit", "resource": "flake.nix", "effect": "ask" },
+    { "action": "edit", "resource": "flake.lock", "effect": "ask" },
+    { "action": "edit", "resource": "docs/adr/*", "effect": "ask" },
+    { "action": "edit", "resource": "secrets/*", "effect": "ask" },
+    { "action": "shell", "resource": "*gitignore*", "effect": "ask" },
+    { "action": "shell", "resource": "*flake.lock*", "effect": "ask" },
+    { "action": "shell", "resource": "*flake.nix*", "effect": "ask" }
+  ]
+}

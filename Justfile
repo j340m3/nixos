@@ -78,14 +78,21 @@ test host *args:
 
 # --- checks & formatting --------------------------------------------------
 
-# Evaluate every declared host (no build). Catches broken imports/options.
+# Enforce the protected-file policy: flake.nix tracked, flake.lock ignored.
+check-protected:
+    bash scripts/check-protected-files.sh
+
 # Skips hosts whose system differs from the current one (e.g. the aarch64
 # uConsole on an x86_64 machine).
+# Evaluate every declared host (no build) and enforce the protected-file policy.
 check:
     #!/usr/bin/env bash
     set -uo pipefail
     system=$(nix eval --raw --impure --expr builtins.currentSystem)
     status=0
+    if ! bash scripts/check-protected-files.sh; then
+      status=1
+    fi
     for dir in modules/hosts/*; do
       [ -f "$dir/flake-parts.nix" ] || continue
       host=$(basename "$dir")
