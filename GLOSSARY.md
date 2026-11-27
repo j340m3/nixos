@@ -72,3 +72,13 @@ _Avoid_: wifi config, connection (too broad)
 **Network**:
 A Wi-Fi network a **Wi-Fi profile** joins, identified by its SSID.
 _Avoid_: SSID (that is the identifier, not the network)
+
+**Captive-portal circumvention**:
+Reaching the internet through a captive portal without authenticating, using a
+DNS tunnel, proxy, or VPN.
+_Avoid_: bypass
+
+**Parked feature**:
+A **Feature** kept in the tree but not active: no host imports it and the flake
+does not expose it.
+_Avoid_: dead code (parking is deliberate)
