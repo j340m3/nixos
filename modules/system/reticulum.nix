@@ -342,9 +342,9 @@ in
           script = ''
             ${rnspython}/bin/lxmd --config ${lxmfStateDir} --rnsconfig ${stateDir} --service --verbose
           '';
+          partOf = [ "reticulum.service" ];
           wantedBy = [ "multi-user.target" ];
           serviceConfig = {
-            PartOf = [ "reticulum.service" ];
             StateDirectory = "lxmd";
             StateDirectoryMode = "0700";
             ExecStartPre = "${pkgs.coreutils}/bin/ln -sfn /etc/lxmd/config ${lxmfStateDir}/config";

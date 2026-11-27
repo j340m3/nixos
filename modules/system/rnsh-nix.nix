@@ -47,9 +47,9 @@ in
             "reticulum.service"
             "reticulum-identity.service"
           ];
+          partOf = [ "reticulum.service" ];
           wantedBy = [ "multi-user.target" ];
           serviceConfig = {
-            PartOf = [ "reticulum.service" ];
             Restart = "always";
             RestartSec = "3s";
             LimitNOFILE = 1024;
