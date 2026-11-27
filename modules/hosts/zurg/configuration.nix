@@ -189,11 +189,18 @@
           # suspend.target is masked on this host; with GNOME's automatic
           # suspend gsd-power keeps calling logind Suspend and logind spams
           # "Failed to execute suspend operation: Permission denied" in a
-          # tight loop (1.07M journal lines on 2026-11-12 alone).
+          # tight loop (1.07M journal lines on 2026-11-12, 2.17M on
+          # 2026-11-25 after a per-user override re-enabled it). A profile
+          # default alone is overridable, so lock the keys: the user must
+          # not be able to reintroduce the loop via gsettings/dconf.
           settings."org/gnome/settings-daemon/plugins/power" = {
             sleep-inactive-ac-type = "nothing";
             sleep-inactive-battery-type = "nothing";
           };
+          locks = [
+            "org/gnome/settings-daemon/plugins/power sleep-inactive-ac-type"
+            "org/gnome/settings-daemon/plugins/power sleep-inactive-battery-type"
+          ];
         }
       ];
       # Enable CUPS to print documents.

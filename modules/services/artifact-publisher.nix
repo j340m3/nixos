@@ -118,7 +118,12 @@ in
               exit 1
             fi
 
-            rev=$(${nixBin} flake metadata --json ${lib.escapeShellArg cfg.flakeRef} | ${jq} -r .revision)
+            # the flake ref is a remote github: flake, so nix tries to write an
+            # updated lock file into the local checkout and fails with
+            # "cannot write modified lock file" every hourly run (same class
+            # as the nixos-upgrade fix). never write it: the upstream lock is
+            # the source of truth.
+            rev=$(${nixBin} flake metadata --json --no-write-lock-file ${lib.escapeShellArg cfg.flakeRef} | ${jq} -r .revision)
 
             failures=""
             for h in ${hostsStr}; do
@@ -128,7 +133,7 @@ in
               # rooted; everything older is released to woody's hourly GC
               # (7d rule). On failure the link is left alone so the manifest
               # keeps serving the last good closure.
-              if ! sys=$(${nixBin} build ${lib.escapeShellArg cfg.flakeRef}#nixosConfigurations.$h.config.system.build.toplevel \
+              if ! sys=$(${nixBin} build --no-write-lock-file ${lib.escapeShellArg cfg.flakeRef}#nixosConfigurations.$h.config.system.build.toplevel \
                   --out-link "$root" --print-out-paths 2>"$state/build-$h.log"); then
                 echo "artifact-publisher: building $h failed, last log lines:"
                 ${pkgs.coreutils}/bin/tail -n 10 "$state/build-$h.log" || true

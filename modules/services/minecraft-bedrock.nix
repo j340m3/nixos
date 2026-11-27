@@ -131,12 +131,14 @@ in
 
       # the borgbackup module locks the job unit down (ProtectSystem=strict,
       # ReadWritePaths only its own borg cache/config dirs), so a preHook
-      # `podman stop --all` fails with EROFS on the storage and netavark
-      # locks and originally aborted the job. open the podman storage dir
-      # and /run/lock for the job.
+      # `podman stop --all` fails with EROFS on the storage and runtime
+      # locks and originally aborted the job. podman 5 keeps its runtime
+      # state in /run/libpod (alive.lck), not just /run/lock, so open all
+      # three paths for the job.
       systemd.services."borgbackup-job-minecraft-bedrock".serviceConfig.ReadWritePaths = [
         "/var/lib/containers"
         "/run/lock"
+        "/run/libpod"
       ];
     };
 }

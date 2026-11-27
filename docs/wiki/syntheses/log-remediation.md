@@ -236,3 +236,52 @@ alert target is the fleet telegram path: `PROGRAM` now points at a generated
 Broader note: any other host whose mdadmConf lacks MAILADDR/PROGRAM has the
 same failing unit.
 
+
+## Round 8 — 2026-11-27 (fleet rsyslog re-sweep)
+
+Evidence source: woody `/persist/rsyslog/<host>/` (live dynafiles, 2026-11-23
+→ 11-27). Volume: woody 3.9G / 1198 files, zurg 940M, jessie 789M,
+pricklepants 253M, mrpotatohead 187M, rex 130M, buzz 129M, lenny 11M,
+slinky 2.8M. Four repo-fixable defects, four open items that need host or
+operator access.
+
+| # | Symptom (observed) | Root cause | Fix | Status |
+|---|--------------------|-----------|-----|--------|
+| P1 | woody `artifact-publisher.service` failed hourly (17× on 11-27, 11× on 11-26): `error: cannot write modified lock file of flake 'github:j340m3/nixos'` | the 11-03 Z1 fix only patched `nixos-upgrade`; the publisher still ran `nix flake metadata` (line 121) and `nix build` (line 131) against the remote `github:` flake without the flag | `--no-write-lock-file` on both calls | **deployed** (tree, rebuild pending) |
+| P2 | jessie `borgbackup-job-minecraft-bedrock` nightly 02:30: `Error: acquiring runtime init lock: open /run/libpod/alive.lck: read-only file system`, then `preHook: podman stop failed; backing up as-is` / `postHook: podman start failed; containers need manual start` | Round 3 opened `/run/lock` for the hardened unit, but podman 5 keeps its runtime lock in `/run/libpod`; the pre/post hooks swallow the failure (`|| echo`) so the job "succeeds" while containers stay down | `/run/libpod` added to `ReadWritePaths` | **deployed** (tree, rebuild pending) |
+| P3 | zurg: **2,172,917** `Failed to execute suspend operation: Permission denied` lines on 2026-11-25 alone (flood starts 08:46:40, messages.log 5.1M lines) | exact recurrence of Z4: the dconf profile only set `sleep-inactive-*-type = "nothing"` without `locks`, so a per-user dconf override re-enabled auto-suspend against the masked `suspend.target` | `locks` added for both power keys; the profile default is no longer overridable | **deployed** (tree); verification blocked — zurg powered off since 11-25 22:49 |
+| P4 | `modules/services/remote-builder.nix` still authorized `root@pricklepants` on every builder | key left behind when the host went away; dead trust entry replicated fleet-wide | key removed | **deployed** (tree) |
+| P5 | pricklepants (lighthouse, 10.0.0.1) offline since 2026-11-23 00:06 (5 days); 100% ping loss, ssh timeout | before it vanished: earlyoom thrashing — 1,266 `notify_spawn_subprocess: fork error: Resource temporarily unavailable`, 1,103 `low memory! at or below SIGTERM limits`, 278 SIGTERM to `.lxmd-wrapped`, 3× `lxmf.service` status=137, 5× borg job failed, 3× upgrade killed status=15 | operator-side (VPS console); incident note in `.scratch/fleet-log-remediation-2026-11/issues/01-pricklepants-offline.md` | **open** |
+| P6 | mrpotatohead `nixos-upgrade` fails hourly (18× on 11-27): always the same trivial `check-sshd-config.drv`; both `-rns` builders log `interrupted by the user` in the same second, then `Nix daemon disconnected unexpectedly` | undiagnosed client-side abort; the drv builds locally in 17 ms and its output has been built on woody, so the sshd config is valid. Not a builder OOM (daemons stay up, other builds in the same run succeed) | filed with evidence; needs root on potato/jessie to trace. The RNS shim layer is being reworked by another agent — do not duplicate that work | **open** (needs-info) |
+| P7 | mrpotatohead `postgresqlBackup-nextcloud` fails nightly 01:15 (`pg_dump: could not write to output file: broken pipe`) and `nextcloud-update-plugins` fails daily 05:00 | dump target is the rclone/Filen mount (`vfs-cache-max-size=4G` on a 60G disk); a failed write (ENOSPC/quota/stall) kills gzip, pg_dump then sees EPIPE. Plugin updater lives in the external nextcloud module | cheap check: potato `df -h`, `journalctl -u postgresqlBackup-nextcloud`, `/var/log/rclone/filen/postgres.log`; then size the cache to the compressed dump or dump locally and upload | **open** |
+| P8 | woody immich server: 3,155 `ConnectTimeoutError ... localhost:3003, timeout: 10000ms` and many `Machine learning request ... failed for all URLs` (OCR + facial recognition, still active 16:27) | capacity, not config: one gunicorn worker (`MACHINE_LEARNING_WORKERS=1`) recycled ~every 30 min, 3.7G peak on a 7.5G host already using 6.6G swap; OCR backlog saturates the accept queue so connect() times out. More workers would worsen swap | none now; noted as a hardware limit | **parked** |
+
+Benign / known this round: jessie SSH scanner noise and radicle handshake
+failures; woody immich `duplicate key value violates unique constraint
+"UQ_assets_owner_checksum"`; thousands of `opening a connection to remote
+store 'ssh-ng://<host>-rns' previously failed` per upgrade run (the price of
+declaring the same peers as builders and substituters; harmless, but it hides
+real failures); the 11-27 11:13 woody upgrade failure was a transient DNS
+outage (`Could not resolve host: api.github.com`) — resolution is healthy now,
+and the 11:26 telegram notify exit 6 was the same DNS failure, not a unit bug.
+
+Notes / follow-ups:
+- zurg is not in `log-watchdog`'s `expectedOff`, so it will page ~48h after
+  2026-11-25 22:49 (≈11-27 22:49) — expected, the host is deliberately off.
+- `nix eval ...services.postgresqlBackup` throws the removed-option error for
+  `period`; no definition exists in this repo (likely the external nextcloud
+  module). The toplevel eval is unaffected, so `just check` stays green.
+- The `notify-telegram@artifact-publisher.service.service` sighting was a
+  one-off manual invocation, not a `%i` expansion bug; periodic notifications
+  arrive with the correct single suffix.
+- Why P1 happened at all: ADR-0020 keeps `flake.lock` out of git, so a
+  `github:j340m3/nixos` ref has **no lock file** and every evaluation resolves
+  all inputs in memory and then wants to write the result (hence the error,
+  and the ~55 MB fetch per publisher run). `--no-write-lock-file` makes that
+  resolution read-only but does not pin it: two publisher runs can resolve
+  different upstream revisions if a branch head moved. Making publication
+  reproducible needs a lock-carrying ref, which means superseding ADR-0020 —
+  do not change `.gitignore` for this.
+
+Verified: `just check` green on all hosts (`slinky` skipped: aarch64);
+nixfmt clean on the four touched files.
