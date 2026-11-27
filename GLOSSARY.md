@@ -20,6 +20,12 @@ The guarantee that a host updates itself from this repo, in place, with no
 external machinery required.
 _Avoid_: rebuildability (use only when talking about builds, not updates)
 
+**Quiet hours**:
+A recurring window in which a host caps its package power (and typically
+disables turbo) so its fan stays quiet. A thermal policy, not a reboot
+window.
+_Avoid_: clocking down, undervolting (the cap is not a voltage offset)
+
 **Feature**:
 A self-contained building block — a service, a desktop, an account, a whole
 host — that bundles everything that concern needs across system and

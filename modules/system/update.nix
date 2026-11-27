@@ -69,7 +69,7 @@
           #dates = lib.mkDefault "hourly";
           rebootWindow = {
             lower = lib.mkDefault "22:00";
-            upper = "08:00";
+            upper = lib.mkDefault "08:00";
           };
         };
 

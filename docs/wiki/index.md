@@ -454,6 +454,14 @@ reporting layer.
   [NixOS logging modules](sources/nixos-logging-modules.md) (this repo +
   pinned nixpkgs).
 
+## Woody quiet hours (2026-11-27)
+
+Purpose: silence the living-room host overnight without moving it or stalling
+fleet updates. Decision in
+[ADR-0022](../../docs/adr/0022-woody-quiet-hours.md); the firmware/thermal
+facts and module mechanics are in the
+[synthesis](syntheses/woody-quiet-hours.md).
+
 ## Conventions
 
 - Claims in concept/synthesis pages cite the source pages inline.
