@@ -1,114 +1,83 @@
 {
   flake.modules.nixos.wifi =
-    {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
+    { config, lib, ... }:
     let
-      envFile = "/run/nm-wifi.env";
+      # The networks the fleet joins. The name is both the NetworkManager
+      # profile id and the upper-case prefix of the env vars the profile
+      # consumes (`home` -> `$HOME_SSID` / `$HOME_PSK`).
+      networks = {
+        phone = {
+          priority = 0;
+        };
+        home = {
+          priority = 10;
+        };
+      };
+
+      env = network: field: "${lib.toUpper network}_${lib.toUpper field}";
+
+      profile =
+        name:
+        { priority, ... }:
+        {
+          connection = {
+            id = name;
+            type = "wifi";
+            autoconnect = true;
+            autoconnect-priority = priority;
+          };
+          wifi = {
+            mode = "infrastructure";
+            ssid = "$" + env name "ssid";
+          };
+          wifi-security = {
+            key-mgmt = "wpa-psk";
+            psk = "$" + env name "psk";
+          };
+          ipv4 = {
+            method = "auto";
+          };
+          ipv6 = {
+            method = "auto";
+            addr-gen-mode = "stable-privacy";
+          };
+        };
+
+      templateLine = name: field: "${env name field}=${config.sops.placeholder."wifi/${name}/${field}"}";
+
+      templateLines = lib.concatMap (name: [
+        (templateLine name "ssid")
+        (templateLine name "psk")
+      ]) (lib.attrNames networks);
     in
     {
+      # Declared literally (not generated) so scripts/check-wifi-secrets.sh
+      # can extract the paths without evaluating Nix.
+      sops.secrets."wifi/phone/ssid" = { };
+      sops.secrets."wifi/phone/psk" = { };
+      sops.secrets."wifi/home/ssid" = { };
+      sops.secrets."wifi/home/psk" = { };
 
-      sops.secrets."wifi/phone/ssid" = {
-      };
+      # The feature owns NetworkManager so importing it is enough.
+      networking.networkmanager.enable = true;
 
-      sops.secrets."wifi/phone/psk" = {
-      };
-
-      sops.secrets."wifi/home/ssid" = {
-      };
-
-      sops.secrets."wifi/home/psk" = {
+      # ensureProfiles does `EnvironmentFile = environmentFiles` + envsubst on
+      # the profile values, i.e. it needs KEY=VALUE dotenv lines - the raw sops
+      # secret files parse as no assignments at all, so $PHONE_SSID/$HOME_SSID
+      # expanded empty and NetworkManager rejected every profile with
+      # "SSID length is out of range <1-32> bytes" (x41/day). Render a proper
+      # dotenv file from the secrets during activation, before systemd starts.
+      sops.templates."nm-wifi.env" = {
+        content = lib.concatStringsSep "\n" templateLines + "\n";
+        mode = "0400";
       };
 
       # generated in /run/NetworkManager/system-connections/
-      # The module does `EnvironmentFile = environmentFiles` + envsubst on the
-      # profile values, i.e. it needs KEY=VALUE dotenv lines - the raw sops
-      # secret files parse as no assignments at all, so $PHONE_SSID/$HOME_SSID
-      # expanded empty and NetworkManager rejected every profile with
-      # "SSID length is out of range <1-32> bytes" (x41/day). Assemble a proper
-      # dotenv file from the sops secret paths first, and feed only that.
       networking.networkmanager.ensureProfiles = {
-
         environmentFiles = [
-          envFile
+          config.sops.templates."nm-wifi.env".path
         ];
-
-        profiles = {
-          "phone" = {
-            connection = {
-              id = "phone";
-              type = "wifi";
-              autoconnect = true;
-            };
-            wifi = {
-              mode = "infrastructure";
-              ssid = "$PHONE_SSID";
-            };
-            wifi-security = {
-              key-mgmt = "wpa-psk";
-              psk = "$PHONE_PSK";
-            };
-            ipv4 = {
-              method = "auto";
-            };
-            ipv6 = {
-              method = "auto";
-              addr-gen-mode = "stable-privacy";
-            };
-          };
-
-          "home" = {
-            connection = {
-              id = "home";
-              type = "wifi";
-              autoconnect = true;
-            };
-            wifi = {
-              mode = "infrastructure";
-              ssid = "$HOME_SSID";
-            };
-            wifi-security = {
-              key-mgmt = "wpa-psk";
-              psk = "$HOME_PSK";
-            };
-            ipv4 = {
-              method = "auto";
-            };
-            ipv6 = {
-              method = "auto";
-              addr-gen-mode = "stable-privacy";
-            };
-          };
-        };
-      };
-
-      systemd.services."nm-wifi-env" = {
-        description = "Assemble the dotenv env file NetworkManager ensureProfiles needs";
-        wantedBy = [ "NetworkManager-ensure-profiles.service" ];
-        before = [ "NetworkManager-ensure-profiles.service" ];
-        # No sops-nix.service dependency: this fleet runs the default
-        # sops.useSystemdActivation = false, so the sops secrets are written
-        # by the activation script before systemd starts at all and that unit
-        # does not exist. Requiring it made nm-wifi-env unstartable, so
-        # /run/nm-wifi.env was never created and every boot ended with
-        # NetworkManager-ensure-profiles failing on its missing EnvironmentFile
-        # (woody, 2026-11-23; upgrade-health then re-alerted every hour).
-        serviceConfig = {
-          Type = "oneshot";
-          RemainOnExit = true;
-          ExecStart = pkgs.writeShellScript "nm-wifi-env" ''
-            set -euo pipefail
-            umask 077
-            : > ${envFile}
-            printf 'PHONE_SSID=%s\n' "$(cat ${config.sops.secrets."wifi/phone/ssid".path})" >> ${envFile}
-            printf 'PHONE_PSK=%s\n' "$(cat ${config.sops.secrets."wifi/phone/psk".path})" >> ${envFile}
-            printf 'HOME_SSID=%s\n' "$(cat ${config.sops.secrets."wifi/home/ssid".path})" >> ${envFile}
-            printf 'HOME_PSK=%s\n' "$(cat ${config.sops.secrets."wifi/home/psk".path})" >> ${envFile}
-          '';
-        };
+        profiles = lib.mapAttrs profile networks;
       };
     };
 }
