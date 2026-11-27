@@ -128,7 +128,11 @@ in
                 # in sync with that decode path - a stale
                 # /run/reticulum/identity-borg here made the rnid gate see an
                 # empty hash and crash-loop every 3 s (woody, 2026-11-14).
-                expected=${constants.reticulum.identities.${host}.borg}
+                expected=${cfg.rnshBorg.expectedDestination}
+                if [ -z "$expected" ]; then
+                  echo "rnsh-borg: services.reticulum.rnshBorg.expectedDestination is empty" >&2
+                  exit 1
+                fi
                 actual=$(${rnspython}/bin/rnid --config /run/rnsh-borg -i /run/rnsh-borg/identity-borg -H rnsh 2>/dev/null | ${pkgs.gnugrep}/bin/grep 'rnsh destination' | ${pkgs.gnugrep}/bin/grep -oE '[0-9a-f]{32}' || true)
                 if [ "$actual" != "$expected" ]; then
                   echo "rnsh-borg: destination hash mismatch: expected $expected, got '$actual'" >&2

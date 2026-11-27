@@ -30,11 +30,8 @@ in
 
       sshHosts =
         lib.concatStringsSep "\n" (
-          lib.mapAttrsToList (h: v: "${h}-rns ${v.nix}") constants.reticulum.identities
+          lib.mapAttrsToList (name: dest: "${name} ${dest}") cfg.sshHosts
         )
-        # woody's SEPARATE ledger/listener identity: borg dialling
-        # borg@woody-borg-rns:repo hits the backup bridge, not the nix daemon.
-        + "\nwoody-borg-rns ${constants.reticulum.identities.woody.borg}"
         + "\n";
 
       sshShim = pkgs.runCommand "openssh-rns-shim" { } ''

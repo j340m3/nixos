@@ -3,12 +3,33 @@
 # cross-aspect reach-ins (remote-builder.nix registers identityReaders)
 # cannot break hosts that do not import the reticulum aspect (zurg,
 # pre-2026-11-11).
-_: {
+{ ... }:
+let
+  constants = import ../global/_constants.nix;
+in
+{
   flake.modules.nixos.reticulum-opts =
-    { lib, ... }:
+    { config, lib, ... }:
     {
       options.services.reticulum = {
         enable = lib.mkEnableOption "Reticulum";
+
+        # Destination ledger rendered to /etc/reticulum/ssh-hosts and consumed
+        # by the ssh shim. Production default is the fleet roster; tests
+        # override it with synthetic destination hashes (offline harness).
+        sshHosts = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default =
+            lib.mapAttrs' (h: v: lib.nameValuePair "${h}-rns" v.nix) constants.reticulum.identities
+            // {
+              "woody-borg-rns" = constants.reticulum.identities.woody.borg;
+            };
+          description = ''
+            Name → RNS destination hash entries written to
+            /etc/reticulum/ssh-hosts. Names containing `-rns` are dialled over
+            rnsh by the ssh shim; other names fall through to real ssh.
+          '';
+        };
 
         # Non-root rnsh listeners need to read the identity and rendered RNS
         # config; group "reticulum" grants exactly that.
@@ -38,6 +59,20 @@ _: {
             default = "/var/lib/borgbackup";
             # mirrors the sshd accept side: clients cannot escape this tree
             description = "Directory the borg listener is restricted to.";
+          };
+
+          # The listener identity's rnsh destination hash, checked at unit
+          # start (a stale identity otherwise crash-loops with an empty hash).
+          # Production default is the roster constant; the offline harness
+          # overrides it with a synthetic identity. Empty fails closed.
+          expectedDestination = lib.mkOption {
+            type = lib.types.str;
+            default = constants.reticulum.identities.${config.networking.hostName}.borg or "";
+            description = ''
+              Expected rnsh destination hash of the borg listener identity.
+              The unit refuses to start when this is empty or does not match
+              the decoded identity.
+            '';
           };
 
           allowIdentities = lib.mkOption {
