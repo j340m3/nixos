@@ -192,6 +192,12 @@
         }
       ];
 
+      # lxmd's propagation role (message store + peer sync) is a large,
+      # variable memory consumer on this VPS. Keep the delivery router for
+      # direct messages, but leave store-and-forward to the other
+      # lighthouses.
+      services.reticulum.lxmf.propagationNode = false;
+
       # --- More space
       services.beesd.filesystems = {
         root = {
