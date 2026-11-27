@@ -179,6 +179,23 @@ Decision record: [ADR-0017](../../docs/adr/0017-harden-borg-over-reticulum.md).
 Deployment gate: every reticulum host needs `["rpc_key"]` in
 `secrets/hosts/<host>/reticulum.yaml` before rebuild (fail-closed by design).
 
+### Offline test harness (2026-11-27, ADR-0021)
+
+The borg-over-RNS path now has an opt-in two-layer harness that needs no real
+hosts: `just test-rns` runs the shim matrix plus two isolated `rnsd`
+instances with the real patched `rnsh` and `borg` over loopback (accept,
+append-only/restrict/forced-command/allowlist denies, interrupted-transfer and
+listener-restart recovery, bounded no-route); `just test-rns-vm` boots the
+real shared modules in two 512 MiB VMs with a synthetic sops fixture and an
+explicit TCP RNS link. Only `checks.rns-static` is part of `just check`.
+
+- Design, fixture, seams and rnsh gotchas:
+  [RNS/borg offline test harness](concepts/rns-borg-test-harness.md)
+- Decision record: [ADR-0021](../adr/0021-rns-borg-test-harness.md).
+- Production seams: `services.reticulum.sshHosts` and
+  `services.reticulum.rnshBorg.expectedDestination`; both keep today's
+  defaults.
+
 ## Nix/NixOS recent developments (2024–2026)
 
 Purpose: orientation on recent Nix/NixOS changes worth considering for a user.

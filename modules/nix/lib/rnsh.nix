@@ -10,7 +10,10 @@
 { lib, ... }:
 {
   flake.lib.rnsh =
-    { pkgs, lxmf ? false }:
+    {
+      pkgs,
+      lxmf ? false,
+    }:
     let
       rnspython = pkgs.python3.withPackages (ps: [ ps.rns ] ++ lib.optional lxmf ps.lxmf);
       rnsPatched = pkgs.runCommand "rns-rnsh-streaming" { } ''
@@ -42,6 +45,18 @@
           --replace-fail \
             '_reticulum = RNS.Reticulum(configdir=rnsconfigdir, loglevel=targetloglevel)' \
             '_reticulum = RNS.Reticulum(configdir=rnsconfigdir, loglevel=targetloglevel, require_shared_instance=True)'
+        # 2026-11-27: closing the child's stdin used to schedule SIGTERM
+        # after 50 ms. That raced the 100 ms process poll: the terminate
+        # thread reaped the child first, the poll hit ECHILD and never
+        # reported the exit code, so the listener never sent
+        # CommandExitedMessage and borg/rnsh clients hung after the
+        # archive was already committed. Let the child exit on EOF; the
+        # session timeout and link teardown still reap a command that
+        # ignores stdin.
+        substituteInPlace "$out/RNS/Utilities/rnsh/process.py" \
+          --replace-fail \
+            'self._loop.call_later(0.05, _ensure_terminate)' \
+            'pass  # rnsh: let the process poll report the exit code'
       '';
       rnsh = pkgs.writeShellScriptBin "rnsh" ''
         export PYTHONPATH=${rnsPatched}''${PYTHONPATH:+:$PYTHONPATH}

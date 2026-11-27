@@ -109,7 +109,38 @@ check:
         status=1
       fi
     done
+    if nix build --no-write-lock-file --no-link ".#checks.${system}.rns-static"; then
+      echo "ok    rns-static"
+    else
+      echo "FAIL  rns-static"
+      status=1
+    fi
     exit $status
+
+# Offline RNS/borg harness (fast, no VM): shim matrix plus two isolated rnsd
+# instances running the real patched rnsh and borg over a loopback TCP link.
+test-rns:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root=$(mktemp -d "${TMPDIR:-/tmp}/rns-fast.XXXXXX")
+    trap 'rm -rf "$root"' EXIT
+    nix build --no-write-lock-file --out-link "$root/fixture" .#rns-test-fixture
+    nix build --no-write-lock-file --out-link "$root/rnsh" .#rns-test-rnsh
+    nix build --no-write-lock-file --out-link "$root/rnspy" .#rns-test-rnspython
+    nix build --no-write-lock-file --out-link "$root/borg" .#rns-test-borg
+    nix build --no-write-lock-file --out-link "$root/shim" .#rns-test-shim
+    export RNS_FIXTURE=$(readlink -f "$root/fixture")
+    export RNSH=$(readlink -f "$root/rnsh")/bin/rnsh
+    export RNSPY=$(readlink -f "$root/rnspy")
+    export BORG=$(readlink -f "$root/borg")/bin/borg
+    export RNS_SHIM=$(readlink -f "$root/shim")/bin/ssh
+    bash tests/rns/shim-matrix.sh
+    bash tests/rns/link-test.sh
+
+# Two-node VM gate: real shared modules, synthetic sops fixture, explicit TCP
+# RNS link, end-to-end borg create/list plus the deny paths.
+test-rns-vm:
+    nix build --no-write-lock-file -L .#checks.x86_64-linux.rns-vm
 
 # Format all tracked Nix files.
 fmt:
