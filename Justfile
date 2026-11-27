@@ -82,6 +82,14 @@ test host *args:
 check-protected:
     bash scripts/check-protected-files.sh
 
+# Structural wifi secret check (no decryption; also a pre-commit hook).
+check-wifi-secrets:
+    bash scripts/check-wifi-secrets.sh
+
+# Operator-only: decrypt the wifi secrets and validate their shape.
+check-wifi-secrets-live:
+    bash scripts/check-wifi-secrets-live.sh
+
 # Skips hosts whose system differs from the current one (e.g. the aarch64
 # uConsole on an x86_64 machine).
 # Evaluate every declared host (no build) and enforce the protected-file policy.
@@ -91,6 +99,9 @@ check:
     system=$(nix eval --raw --impure --expr builtins.currentSystem)
     status=0
     if ! bash scripts/check-protected-files.sh; then
+      status=1
+    fi
+    if ! bash scripts/check-wifi-secrets.sh; then
       status=1
     fi
     for dir in modules/hosts/*; do

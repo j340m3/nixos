@@ -41,6 +41,21 @@
             enable = true;
             excludes = vendoredSkills;
           };
+          wifi-secrets = {
+            enable = true;
+            name = "wifi-secrets";
+            entry = "bash scripts/check-wifi-secrets.sh";
+            language = "system";
+            always_run = true;
+            pass_filenames = false;
+            extraPackages = with pkgs; [
+              bash
+              coreutils
+              gawk
+              gnugrep
+              gnused
+            ];
+          };
         };
       };
     in
