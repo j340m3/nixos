@@ -1120,3 +1120,21 @@ an optional search layer rather than the reporting layer. Backed by twelve
 source pages.
 
 `just docs-check` is clean and both clusters now have index entries.
+
+## 2026-11-26 — wifi secret plumbing: sops template + commit-time check [wifi]
+
+`modules/services/wifi.nix` no longer hand-assembles `/run/nm-wifi.env` from
+four sops files with an `nm-wifi-env` oneshot. The profiles (`phone`, `home`)
+are generated from one `networks` table, and `sops.templates."nm-wifi.env"`
+renders the dotenv file during activation; `environmentFiles` points at the
+rendered path. The aspect enables NetworkManager itself, and `home` gets
+autoconnect priority 10 over `phone` at 0.
+
+`scripts/check-wifi-secrets.sh` now runs in pre-commit and `just check`: it
+asserts every declared `sops.secrets."..."` exists in `secrets/shared.yaml`
+as `ENC[...]` and that every host importing the aspect is an age recipient.
+`just check-wifi-secrets-live` is the operator-only decrypted length check.
+
+The captive-portal prototype moved to `modules/_parked/captive-portal.nix`
+(import-tree skips it) with `.scratch/captive-portal/spec.md`; no host enables
+it.

@@ -3,8 +3,7 @@
     { lib, pkgs, ... }:
     {
       # aarch64 emulation only makes sense on x86_64 machines (slinky is already aarch64)
-      boot.binfmt.emulatedSystems =
-        lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [ "aarch64-linux" ];
+      boot.binfmt.emulatedSystems = lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [ "aarch64-linux" ];
 
       users.users.remotebuild = {
         isSystemUser = true;
@@ -16,7 +15,8 @@
         # the store via the nixbld group, exactly like the sandbox build users
         extraGroups = [ "nixbld" ];
         openssh.authorizedKeys.keys = [
-          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINl53KG7Z2l3NSGDSOX5YzmnMzIXbWfnls0J6Hmzcpbv root@pricklepants"
+          # root@pricklepants removed: that lighthouse has been offline since
+          # 2026-11-23, so the key is dead weight on every builder.
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJu52XPMcQve06Z6PeYgW4bLxF+zWrORq3zb2swGeL6F root@rex"
           #''ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILV1ywPe/y2QdwFzwn9cFuTSjxyDxf4VTyq//PO3bQLs root@buzz''
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICm8t9ZMCyIiA4JS6ltkLHqM0fIS+59Pn5mQiAU9mLqX buzz"

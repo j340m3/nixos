@@ -385,8 +385,10 @@ read-once PDF archive onto woody's root disk.
 
 Purpose: how to get usable connectivity on a network that only lets you reach a
 captive portal — DNS tunneling, resolver/hosts tricks, proxies and VPNs — and
-how to express each of them as a NixOS module. Research only; no Nix code is
-part of this batch.
+how to express each of them as a NixOS module. Research only; the prototype is
+parked at `modules/_parked/captive-portal.nix` (no host imports it) and the
+feature intent lives in
+[.scratch/captive-portal/spec.md](../../.scratch/captive-portal/spec.md).
 
 ### Pages
 

@@ -55,15 +55,22 @@ sudo sops secrets/hosts/<host>/reticulum.yaml   # set identity to base64 of /tmp
 Update `reticulum.identities.<host>.hash` and `.nix`, rebuild that host and the
 public transports, then check with `rnstatus` and `rnprobe <nix-destination>`.
 
-## 4. wifi secret format spot-check (works only if values are FOO=bar lines)
+## 4. wifi rendered-env spot-check
+
+Wi-Fi profiles are fed by a sops-rendered dotenv file, not by the raw secret
+files. Check that it exists and is root-only without printing it:
 
 ```bash
 ssh <host-with-wifi>  # woody/lenny/slinky
-sudo head -1 /run/secrets/wifi/phone/ssid    # MUST read PHONE_SSID=…
+sudo test -s /run/secrets/rendered/nm-wifi.env
+sudo stat -c '%a %U:%G' /run/secrets/rendered/nm-wifi.env   # expect 400 root:root
+sudo grep -c '^PHONE_SSID=' /run/secrets/rendered/nm-wifi.env  # expect 1
 ```
 
-If it's a bare value, profiles break silently — tell me and I'll restructure
-`modules/services/wifi.nix`.
+Do not `cat` the file: it contains the SSIDs and PSKs in plaintext.
+
+Before deploying a secret change, run `just check-wifi-secrets-live` on the
+operator machine; it decrypts and validates lengths without printing values.
 
 ## 5. Loose ends (say the word and I'll take one of them)
 
