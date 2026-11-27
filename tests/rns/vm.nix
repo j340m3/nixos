@@ -153,9 +153,17 @@ pkgs.testers.runNixOSTest {
           RemainAfterExit = true;
           User = "borg";
           Group = "borg";
+          # borg writes its cache and security directories under $HOME;
+          # /var/lib/borgbackup is not a writable home for the system user.
+          RuntimeDirectory = "rns-test-repo";
+          Environment = "HOME=/run/rns-test-repo";
         };
         script = "${pkgs.borgbackup}/bin/borg init --encryption=none /var/lib/borgbackup/test";
       };
+
+      # A failed repo setup must fail the listener, not be masked by a
+      # partially-initialized repository.
+      systemd.services.rnsh-borg.requires = [ "rns-test-repo.service" ];
 
       systemd.services.rns-test-link = testLinkService ''
         [[Test Link]]
@@ -203,6 +211,7 @@ pkgs.testers.runNixOSTest {
     start_all()
 
     server.wait_for_unit("reticulum.service")
+    server.wait_for_unit("rns-test-repo.service")
     server.wait_for_unit("rnsh-borg.service")
     client.wait_for_unit("reticulum.service")
     client.succeed("ping -c 1 192.168.1.1")

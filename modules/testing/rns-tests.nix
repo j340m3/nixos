@@ -121,16 +121,14 @@
             "/var/lib/borgbackup/pricklepants"
             "/run/rnsh-borg"
           ];
-        assert lib.hasInfix "--append-only --restrict-to-path /var/lib/borgbackup/pricklepants" (
-          woody.systemd.services.rnsh-borg.script
-        );
+        assert lib.hasInfix "--append-only --restrict-to-path /var/lib/borgbackup/pricklepants"
+          woody.systemd.services.rnsh-borg.script;
         assert lib.hasInfix "-a ${ppHash}" woody.systemd.services.rnsh-borg.script;
         assert lib.hasInfix "woody-borg-rns ${borgHash}" woody.environment.etc."reticulum/ssh-hosts".text;
         assert lib.hasInfix "rpc_key = @rpcKey@" woody.environment.etc."reticulum/config".text;
         assert pp.services.borgbackup.jobs.pricklepants.repo == "borg@woody-borg-rns:.";
-        assert lib.hasInfix "/run/current-system/sw/bin/ssh" (
-          pp.services.borgbackup.jobs.pricklepants.environment.BORG_RSH
-        );
+        assert lib.hasInfix "/run/current-system/sw/bin/ssh"
+          pp.services.borgbackup.jobs.pricklepants.environment.BORG_RSH;
         pkgs.runCommand "rns-static" { } "touch $out";
 
       checks.rns-vm = import ../../tests/rns/vm.nix {

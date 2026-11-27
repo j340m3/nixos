@@ -3,7 +3,8 @@
 # cross-aspect reach-ins (remote-builder.nix registers identityReaders)
 # cannot break hosts that do not import the reticulum aspect (zurg,
 # pre-2026-11-11).
-{ ... }:
+_:
+
 let
   constants = import ../global/_constants.nix;
 in
