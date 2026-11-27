@@ -212,6 +212,12 @@ in
       # runaway process cannot starve the rest of the machine.
       commonMem.enable = true;
 
+      # lxmd's propagation role (message store + peer sync) was the largest
+      # contributor to the 2026-11-07 memory peak on this 1 GB host. Keep the
+      # router for direct messages; the larger lighthouses carry the
+      # store-and-forward role.
+      services.reticulum.lxmf.propagationNode = false;
+
       # ADR 0018: update by substituting woody's prebuilt closure instead of
       # evaluating the flake on this box; any failure falls back to the
       # untouched nixos-upgrade path.

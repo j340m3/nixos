@@ -32,6 +32,18 @@ in
           '';
         };
 
+        lxmf.propagationNode = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Run lxmd's LXMF propagation-node role: store messages for offline
+            peers and sync with other propagation nodes. When false, lxmd
+            still runs as a delivery router for this host, but the message
+            store and peer sync are disabled. Intended for memory-constrained
+            hosts; Reticulum discovery is unaffected.
+          '';
+        };
+
         # Non-root rnsh listeners need to read the identity and rendered RNS
         # config; group "reticulum" grants exactly that.
         identityReaders = lib.mkOption {

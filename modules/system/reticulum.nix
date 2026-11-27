@@ -126,7 +126,7 @@ in
       lxmfConfig =
         lib.concatStringsSep "\n" [
           "[propagation]"
-          "  enable_node = yes"
+          "  enable_node = ${bool cfg.lxmf.propagationNode}"
           "  node_name = ${host}"
           "  announce_interval = 360"
           "  announce_at_start = yes"
