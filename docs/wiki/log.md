@@ -1173,3 +1173,34 @@ stored-credential flows; hand off JS/captcha/SSO/payment. Tunnels are opt-in:
 iodine measures 43.6–677 kbit/s up and 131 kbit/s–2.46 Mbit/s down depending on
 path (unencrypted), while ICMP/TCP/UDP alternatives are slower or need special
 egress. Index updated; no Nix code changed.
+
+## 2026-12-02 — Mango multipath tunnel architecture (ticket 07) [network] [router] [multipath]
+
+Resolved ticket 07. Five new pages: three sources (mud/glorytun multipath,
+kernel MPTCP + VPS TCP proxy, bonding over tun), one concept (multipath uplink
+architectures) and one synthesis (Mango multipath tunnel). Updated the existing
+OMR source page with manual/FAQ facts about glorytun TCP/UDP variants,
+MLVPN/MQVPN reordering, MPTCP defaults and Pi throughput claims.
+
+Verdict: only an OMR-style userspace IP tunnel (mud/glorytun) carries TCP, UDP
+and WireGuard over one uplink with per-path health; MPTCP + proxy is TCP-only
+and needs a custom kernel; bonding over tun is rejected (reordering,
+carrier-only liveness, no far-end protocol). On the 580 MHz Mango the measured
+encrypted-traffic ceiling is 19.4–35 Mbit/s, so aggregation buys roughly one
+path: v1 stays travelmate/mwan3 failover and the track is gated on an x86 PoC
+with explicit kill criteria. Index updated; no Nix code changed.
+
+## 2026-12-02 — Tang + LUKS vault on OpenWrt (ticket 06) [network] [router] [security]
+
+Resolved ticket 06. Six new pages: three sources (OpenWrt 25.12
+cryptsetup/tang packages, Tang protocol/clevis pins, LUKS2 PBKDF memory), two
+concepts (LUKS + Tang unlock flow, WiFi secret injection/wipe) and one
+synthesis (clevis vs custom).
+
+Findings: cryptsetup 2.8.0-r1, jose 11 and tang 15 are packaged for
+mipsel_24kc; clevis and luksmeta are not, but the Tang pin is ~300 lines of
+bash+jose+curl and can be vendored. LUKS2's default Argon2 memory is capped at
+64 MiB on 128 MB RAM; format with 8 MiB. Unlock only after a fresh WG handshake,
+with curl bound to the WG interface and Tang firewalled to the WG zone. PSKs
+are rendered into the tmpfs overlay and wiped on shutdown; no swap. Fail-closed
+to the setup AP when Tang/WG is unavailable. Index updated; no Nix code changed.

@@ -35,10 +35,10 @@ carries `task` and `prototype` tickets, not only decisions.
   radio is same-channel with an unquantified penalty, MPTCP is compiled out of
   the 25.12 kernel and OMR rules out 16 MB/MIPS.
 - Repo rules: `flake.nix` generated; `flake.lock` local; `.gitignore` and
-  `docs/adr/**` protected; `docs/wiki` and `docs/adr` are in `.git/info/exclude`
-  so new doc files need `git add -f` individually. Secrets live in sops and
-  never in git or argv. Run `just check` for host evals and
-  `just docs-check` after Markdown changes.
+  `docs/adr/**` protected. Docs are tracked normally: `docs/wiki`, `docs/adr`
+  and `docs/superpowers` are not excluded, so commit them like code and do not
+  use `git add -f`. Secrets live in sops and never in git or argv. Run
+  `just check` for host evals and `just docs-check` after Markdown changes.
 - Policy: the operator has prior permission on every network where permissive
   ("grey") mode is used. Grey mode is gated by the physical toggle and scoped by
   a per-SSID allowlist. No network PSK is ever stored in NOR. Tang is reachable
@@ -72,17 +72,32 @@ carries `task` and `prototype` tickets, not only decisions.
   Automate click-through/terms/voucher/stored credentials only; hand off
   JS/captcha/SSO/payment. Tunnels are opt-in: iodine is tens to hundreds of
   kbit/s and unencrypted.
+- [06 — Tang + LUKS on OpenWrt/mipsel](issues/06-tang-clevis-luks-openwrt.md):
+  cryptsetup 2.8.0, jose 11 and tang 15 are packaged for mipsel_24kc;
+  clevis/luksmeta are not, so vendor the bash+jose Tang pin (~300 lines) or
+  rewrite it in ash. LUKS2's default Argon2 is capped at 64 MiB on this board;
+  force 8 MiB. Gate unlock on a fresh WG handshake with `curl --interface
+  if!wg0`; Tang listens only in the WG zone, so peer revocation is the access
+  control. Inject PSKs into the tmpfs overlay and wipe on shutdown.
+- [07 — Multipath tunnel architecture](issues/07-multipath-tunnel-architecture.md):
+  only an OMR-style userspace IP tunnel (mud/glorytun) carries TCP, UDP and
+  WireGuard over one uplink with per-path health; MPTCP + proxy is TCP-only and
+  needs a custom kernel, and bonding over tun is rejected. On the 580 MHz Mango
+  the encrypted-throughput ceiling (~19–35 Mbit/s) makes aggregation ≈ one
+  path, so v1 stays failover and the track is gated on an x86 PoC with explicit
+  kill criteria.
 
 ## Route
 
-- **Foundations:** 05 (portal/transport inventory), 06 (Tang + LUKS on
-  OpenWrt), 11 (fleet rendezvous), 12 (bench kit).
+- **Foundations:** 11 (fleet rendezvous), 12 (bench kit); 05 (portal/transport
+  inventory) and 06 (Tang + LUKS on OpenWrt) are resolved.
 - **PoC:** 09 builds the image, 10 flashes and measures.
 - **Behaviour:** 13 (uplink/portal state machine), 14 (vault/unlock), 15
   (grey-mode toggle), 16 (hotspot/routing/kill-switch).
 - **Exit:** 17 (acceptance field test), 18 (ADRs + runbook).
-- **Deferred:** 07 (multipath bonding research), 08 (Liminix parity, blocked by
-  the PoC), second radio/YubiKey via powered hub.
+- **Deferred:** 08 (Liminix parity, blocked by the PoC), multipath bonding
+  (07 resolved; the x86 PoC gates any Mango work), second radio/YubiKey via
+  powered hub.
 
 ## Open inputs
 
@@ -93,8 +108,10 @@ Facts still to gather, not design decisions:
   conflicting with existing services.
 - Flash chip part number/endurance and the real STA+AP throughput penalty from
   ticket 10.
-- Whether OpenWrt 25.12 packages `cryptsetup`, `clevis`/`jose` (or whether a
-  small custom Tang client is needed) from ticket 06.
+- Whether the ~3.3 MB cryptsetup+lvm2 closure and the 8 MiB Argon2 recipe fit
+  and perform on the Mango (tickets 10 and 14).
+- Whether the x86 multipath PoC clears ticket 07's kill criterion before any
+  Mango work.
 - USB card-reader model, card capacity and power behaviour under load.
 - Power-bank capacity and measured runtime.
 

@@ -15,5 +15,5 @@ Record the decisions and the operating procedure:
   network, rotate WG keys, revoke a lost device, arm grey mode, read the flash
   counter and bad-block status.
 
-Follow `docs/adr` conventions; use `git add -f` for doc files because
-`docs/adr` and `docs/wiki` are in `.git/info/exclude`.
+Follow `docs/adr` conventions; docs are tracked normally, so commit them like
+code (no `git add -f`).

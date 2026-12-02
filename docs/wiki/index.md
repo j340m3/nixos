@@ -556,12 +556,51 @@ Sources:
 - [TL-MR3020 v3 field report](sources/openwrt-mr3020-travel-router-fieldreport.md)
   — same-SoC extroot/WG/travelmate operational lessons.
 
+### Tang + LUKS vault (ticket 06)
+
+- [Tang client options: clevis vs custom](syntheses/tang-clevis-vs-custom-openwrt.md)
+  — five options, recommendation (vendor the pin scripts), effort and risks.
+- [LUKS + Tang unlock on OpenWrt](concepts/luks-tang-unlock-flow.md) — keyslot
+  layout, WG-only gating, boot order, RAM/flash budget, failure-mode table.
+- [WiFi secret injection and wiping](concepts/wpa-supplicant-secret-handling.md)
+  — UCI+wifi reload vs wpa_cli, tmpfs precondition, what "wipe" guarantees.
+- [OpenWrt 25.12 cryptsetup/tang packages](sources/openwrt-25.12-cryptsetup-tang.md)
+  — cryptsetup 2.8.0-r1 + lvm2 closure (apk sizes), jose 11 + CLI, tang 15
+  server, kmods; no clevis/luksmeta; LUKS2 build config.
+- [Tang protocol and clevis pins](sources/tang-protocol-clevis-pins.md) —
+  stateless /adv + /rec/<kid>, ECDH-ES/A256GCM, JWE header fields, key
+  rotation, pins are bash+jose+curl.
+- [cryptsetup LUKS2 PBKDF memory](sources/cryptsetup-luks2-pbkdf-memory.md) —
+  1 GiB argon2 default, 64 MiB cap on 128 MB, forced-cost recipe,
+  close/luksSuspend wiping.
+
+### Multipath tunnel track (ticket 07, post-v1)
+
+- [Mango multipath tunnel](syntheses/mango-multipath-tunnel.md) — post-v1
+  recommendation, x86 PoC topology/workload and four-part kill criterion.
+- [Multipath uplink architectures](concepts/multipath-uplink-architectures.md)
+  — the three designs compared on carriage (TCP/UDP/WireGuard), path health,
+  reordering, server role and 580 MHz CPU budget.
+- [mud/glorytun multipath tunnel](sources/mud-glorytun-multipath.md) — path
+  state machine, weighted-random scheduler and measured rate/loss in `mud.c`,
+  crypto, no reorder layer, OMR's two "glorytun" variants.
+- [Kernel MPTCP + VPS TCP proxy](sources/mptcp-kernel-and-proxy.md) — TCP-only
+  model, mainline scheduler reality, sysctl defaults, HAProxy
+  `mptcp@`/`mptcpize`, custom-kernel and CVE cost.
+- [Bonding over tun](sources/linux-bonding-over-tun.md) — which modes are
+  usable, `balance-rr` reordering quote, carrier-only liveness via
+  `TUNSETCARRIER`, missing far-end protocol.
+
 ### Open uncertainties
 
 - Liminix image size for this device is unpublished; no measurement was made.
 - The AP+STA throughput penalty on this radio is documented only qualitatively.
 - Whether Liminix's 5.15 kernel can be swapped for the in-tree 25.12/6.12.113
   source set on this device is untested (works for `gl-mt300a`).
+- The x86 multipath PoC and its kill criterion are unmeasured, so the Mango
+  aggregate is unknown.
+- The LUKS2 Argon2 cost and cryptsetup RSS on the Mango are unmeasured; the
+  8 MiB recipe is derived from the 64 MiB cap.
 
 ## Conventions
 
