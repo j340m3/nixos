@@ -2,8 +2,8 @@
 """Check that relative Markdown links point at files that exist.
 
 Only local links are checked; http(s), mailto, anchors and absolute paths are
-ignored. Missing targets listed in PENDING are tolerated because those wiki
-pages are written but not committed yet (the vault owner commits them later).
+ignored. All documentation is tracked, so a missing local target is always a
+failure.
 """
 
 from __future__ import annotations
@@ -14,12 +14,6 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-
-# Wiki pages that are intentionally not committed yet. Remove an entry once the
-# page lands, so a future break of the same path is reported again.
-#
-# Empty since the 2026-12-02 vault commit: every referenced page is tracked.
-PENDING: set[str] = set()
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
@@ -50,7 +44,6 @@ def links(path: Path) -> list[tuple[int, str]]:
 
 def main() -> int:
     broken: list[tuple[str, int, str]] = []
-    stale_allowlist: set[str] = set()
 
     for path in markdown_files():
         for lineno, raw in links(path):
@@ -61,23 +54,12 @@ def main() -> int:
             if not target:
                 continue
             resolved = (path.parent / target).resolve()
-            try:
-                rel = resolved.relative_to(ROOT).as_posix()
-            except ValueError:
-                rel = str(resolved)
             if resolved.exists():
-                if rel in PENDING:
-                    stale_allowlist.add(rel)
-                continue
-            if rel in PENDING:
                 continue
             broken.append((path.relative_to(ROOT).as_posix(), lineno, raw))
 
     for where, lineno, target in broken:
         print(f"{where}:{lineno}: missing link target: {target}")
-
-    for rel in sorted(stale_allowlist):
-        print(f"note: allowlisted page now exists, drop it from PENDING: {rel}")
 
     if broken:
         print(f"\n{len(broken)} broken relative link(s).", file=sys.stderr)

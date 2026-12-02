@@ -21,6 +21,13 @@ The invariant is enforced by `scripts/check-protected-files.sh`, which runs as
 part of `just check` and on its own via `just check-protected`. The policy is
 recorded in [ADR-0020](docs/adr/0020-keep-flake-lock-local.md).
 
+## Documentation is tracked
+
+`docs/wiki/`, `docs/adr/` and `docs/superpowers/` are normal tracked paths.
+Commit documentation changes like code: do not add these paths to
+`.git/info/exclude`, and do not use `git add -f` for them. Run
+`just docs-check` after touching Markdown.
+
 ## Workflow
 
 1. Read `docs/wiki/index.md` for prior research on the area.
