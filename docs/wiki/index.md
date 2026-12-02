@@ -529,6 +529,9 @@ machinery, and cannot update its kernel in place. MPTCP bonding is infeasible
 
 - [Synthesis](syntheses/mango-travel-router.md) — six answers, hard blockers,
   recommendation, on-device verification plan.
+- [PoC image](syntheses/mango-poc-image.md) — ticket 09: flake-built
+  OpenWrt 25.12.6 sysupgrade, tmpfs overlay, package set, build and flash
+  instructions.
 - [Portal login engine inputs](syntheses/portal-login-engine-inputs.md) —
   ticket 05 inventory: detection, auth flows, tunnel transports and the
   boot-time state machine.

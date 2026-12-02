@@ -1,0 +1,17 @@
+#!/bin/sh
+# Mango PoC: force a tmpfs overlay.
+#
+# The stock script calls `mount_root start`, which formats and mounts the
+# free firmware space as jffs2 (rootfs_data) on first boot. That writes to
+# the 16 MiB NOR on every fresh boot and makes runtime configuration
+# persistent, which this project explicitly does not want.
+#
+# Calling `mount_root ram` pivots to a tmpfs upper layer instead. The stock
+# /etc/init.d/done is replaced too, otherwise its `mount_root done` call
+# would later format rootfs_data and switch the overlay to jffs2.
+do_mount_root() {
+	mount_root ram
+	boot_run_hook preinit_mount_root
+}
+
+[ "$INITRAMFS" = "1" ] || boot_hook_add preinit_main do_mount_root

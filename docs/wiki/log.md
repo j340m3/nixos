@@ -1217,3 +1217,28 @@ private. With one device, a global disable plus key rotation is acceptable.
 rotate keys and delete the old ones. WG-only and hybrid WG+mTLS are archived in
 the new reachability synthesis. Ticket 06's packaging/PBKDF/clevis findings
 stand.
+
+## 2026-12-02 — Mango PoC image built from the flake (ticket 09) [network] [router] [nix]
+
+Resolved ticket 09. Added `modules/mango/image.nix` (flake-parts
+`perSystem.packages.mango-image`) plus the baked UCI files, the tmpfs-overlay
+preinit/`done` overrides and a synthesis page. The fixed-output derivation
+builds an OpenWrt 25.12.6 `ramips/mt76x8` sysupgrade image for the
+GL.iNet GL-MT300N-V2 with travelmate, wpad-basic-mbedtls, WireGuard,
+cryptsetup + dm-crypt kmods, USB storage and mwan3.
+
+Artifact: 7,995,686 B (7.63 MiB), image sha256
+`28bd7d2c9e66a82ed2aca18b242233a228de515458e7c1b81515d707a51a3c23`,
+NAR hash `sha256-iqH4ONRuH+e3r7h0DLFWD6oNZQ91KJBn4AwoYqlarHg=`, ~8.4 MiB
+headroom in the 16,064 KiB firmware partition. LuCI and full `wpad-mbedtls`
+were dropped for size; extroot is omitted by design. Root is squashfs with a
+forced tmpfs overlay and RAM-only logging, so nothing persists in NOR. The AP
+is intentionally open and marked PoC-only.
+
+ImageBuilder sandbox fixes are recorded in the page (`SHELL` hard-coded to
+`/usr/bin/env`, unpatched non-exec helper shebangs, bundled broken wget, and
+`apk --no-chown`). The package writes its own `sha256sums` because upstream's
+also hashes the BOM, whose timestamp changes every build; with that and a
+pinned `SOURCE_DATE_EPOCH`, `nix build --rebuild` reproduces the NAR hash.
+Image not yet flashed; ticket 10 owns bring-up. Index
+updated; Nix code added, so `just check` covers the new module.

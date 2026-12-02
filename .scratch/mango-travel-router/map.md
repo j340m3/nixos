@@ -90,6 +90,14 @@ carries `task` and `prototype` tickets, not only decisions.
   the encrypted-throughput ceiling (~19–35 Mbit/s) makes aggregation ≈ one
   path, so v1 stays failover and the track is gated on an x86 PoC with explicit
   kill criteria.
+- [09 — Flake-built OpenWrt PoC image](issues/09-poc-image.md): the image is
+  `packages.<system>.mango-image`, a fixed-output derivation over the pinned
+  25.12.6 ImageBuilder, so the NAR hash pins the exact bytes. The tmpfs overlay
+  is forced in preinit (`mount_root ram`) and by neutering `done`, so
+  `rootfs_data`/jffs2 is never created. LuCI is dropped for size; the 7.63 MiB
+  sysupgrade leaves ~8.4 MiB in the firmware partition. The AP is open and
+  PoC-only until ticket 16 derives its key from the vault. Flashing and all
+  on-device measurement belong to ticket 10.
 - [19 — Direct Tang reachability](issues/19-direct-tang-reachability.md):
   Tang is reached directly over HTTPS/443, not only through WG. MITM was never
   the reason for WG; WG gave per-device revocation and kept Tang private. With
@@ -102,7 +110,7 @@ carries `task` and `prototype` tickets, not only decisions.
 - **Foundations:** 11 (fleet rendezvous), 12 (bench kit); 05 (portal/transport
   inventory), 06 (Tang + LUKS on OpenWrt) and 19 (direct Tang reachability) are
   resolved.
-- **PoC:** 09 builds the image, 10 flashes and measures.
+- **PoC:** 09 builds the image (resolved), 10 flashes and measures.
 - **Behaviour:** 13 (uplink/portal state machine), 14 (vault/unlock), 15
   (grey-mode toggle), 16 (hotspot/routing/kill-switch).
 - **Exit:** 17 (acceptance field test), 18 (ADRs + runbook).

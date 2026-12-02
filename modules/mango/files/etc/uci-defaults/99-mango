@@ -1,0 +1,11 @@
+#!/bin/sh
+# Mango PoC defaults.
+#
+# The image bakes the base UCI files (network, wireless, firewall, dhcp,
+# system). This script exists so the first-boot path is explicit and so a
+# later revision can derive the AP key from the vault without changing the
+# image layout.
+#
+# The AP is intentionally open in this first bench image. Ticket 16 replaces
+# it with a vault-derived WPA2 key. Never put an uplink PSK in the NOR image.
+exit 0

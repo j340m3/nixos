@@ -1,0 +1,5 @@
+Mango PoC image (OpenWrt 25.12.6)
+  AP:      mango-poc (open; POC ONLY, not the final security model)
+  LAN:     192.168.8.1
+  Overlay: tmpfs (nothing under /etc persists across a reboot)
+  Logs:    RAM only; no persistent log on NOR

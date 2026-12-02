@@ -1,0 +1,13 @@
+config system
+	option hostname 'mango'
+	option timezone 'UTC'
+	option zonename 'UTC'
+	option log_size '0'
+	option log_file ''
+	option log_ip ''
+	option log_proto 'udp'
+	option log_port '514'
+	option log_trailer_null '0'
+	option log_remote '0'
+	option conloglevel '8'
+	option cronloglevel '8'

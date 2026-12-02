@@ -1,0 +1,12 @@
+#!/bin/sh /etc/rc.common
+# Mango PoC: keep the tmpfs overlay and never switch to jffs2/rootfs_data.
+# The stock script runs `mount_root done`, which formats the free NOR space
+# as jffs2 on first boot and pivots the overlay onto it.
+
+# START is read by /etc/rc.common when this script is sourced.
+# shellcheck disable=SC2034
+START=99
+
+start() {
+	:
+}
