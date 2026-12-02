@@ -1,0 +1,118 @@
+# Mango travel router — wayfinder map
+
+## Destination
+
+A working, self-contained travel router built from this repo on the GL.iNet
+GL-MT300N-V2 ("Mango"): powered from a battery bank in a backpack, it finds an
+uplink (WAN ethernet or the 2.4 GHz radio as STA), handles a captive portal
+under the chosen policy, brings up a WireGuard tunnel to the fleet, and serves a
+hotspot that routes client traffic over that tunnel. It must survive power loss,
+USB removal and a lost/stolen device without leaking the saved network
+credentials.
+
+OpenWrt 25.12 is the first runtime. Liminix is **postponed, not dropped**: a
+parity track runs after the PoC has measured the real ceilings.
+
+Reaching the end means the device is flashed, field-tested against the
+acceptance ticket, and the runtime/secrets/storage decisions are recorded as
+ADRs plus a recovery/operations runbook. Implementation is in scope: this map
+carries `task` and `prototype` tickets, not only decisions.
+
+## Notes
+
+- Hardware: MT7628NN 580 MHz single-core MIPS, 128 MB RAM, 16 MB NOR, one
+  2.4 GHz radio, 1x USB 2.0, 1 WAN + 1 LAN 100 Mbit, no microSD, U-Boot,
+  `mipsel_24kc`. No TPM. The only USB port is shared by the card reader and any
+  future tethering dongle/YubiKey.
+- Research already in the vault:
+  [synthesis](../../docs/wiki/syntheses/mango-travel-router.md),
+  [OpenWrt stack](../../docs/wiki/concepts/openwrt-travel-router-stack.md),
+  [Liminix on mt7628](../../docs/wiki/concepts/liminix-on-mt7628.md),
+  [MPTCP requirements](../../docs/wiki/concepts/mptcp-bonding-requirements.md),
+  [STA+AP single radio](../../docs/wiki/concepts/wifi-sta-ap-single-radio.md),
+  [captive portal](../../docs/wiki/concepts/captive-portal-circumvention.md).
+- Measured ceilings to design against: WireGuard 20–35 Mbit/s, AP+STA on one
+  radio is same-channel with an unquantified penalty, MPTCP is compiled out of
+  the 25.12 kernel and OMR rules out 16 MB/MIPS.
+- Repo rules: `flake.nix` generated; `flake.lock` local; `.gitignore` and
+  `docs/adr/**` protected; `docs/wiki` and `docs/adr` are in `.git/info/exclude`
+  so new doc files need `git add -f` individually. Secrets live in sops and
+  never in git or argv. Run `just check` for host evals and
+  `just docs-check` after Markdown changes.
+- Policy: the operator has prior permission on every network where permissive
+  ("grey") mode is used. Grey mode is gated by the physical toggle and scoped by
+  a per-SSID allowlist. No network PSK is ever stored in NOR. Tang is reachable
+  only through WireGuard, so revoking the `mango` peer on loss locks the vault.
+- Skills for sessions: `research`, `grilling`, `domain-modeling`.
+
+## Decisions so far
+
+- [01 — Runtime and sequencing](issues/01-runtime-and-sequencing.md): ship
+  OpenWrt 25.12 + travelmate first; Liminix parity is a deferred research track.
+  The vendor "WiFi driver" is a kernel module, not a portable blob; the legal
+  route is a diff of GL.iNet's GPL kernel source against upstream `mt76`.
+- [02 — Storage, secrets and unlock](issues/02-storage-secrets-unlock.md):
+  read-only squashfs + `tmpfs` overlay with the config baked into the image;
+  NOR is written only by sysupgrade. The LUKS vault holding network PSKs lives
+  on the USB card and is Tang-bound over WireGuard. WG keys may be obfuscated
+  locally and are revoked on loss. No PSK in NOR, ever. Bootstrap is open
+  network or ethernet → WG → Tang → unlock into RAM; otherwise setup AP.
+- [03 — Uplinks, bonding and hardware horizon](issues/03-uplinks-bonding-hardware.md):
+  v1 uplinks are WAN ethernet + one radio as STA (hotspot on the same channel);
+  `mwan3` failover, not aggregation. "Bond everything" means a userspace
+  multipath tunnel to a VPS, researched post-v1. A second radio is planned for
+  v2, never required by v1.
+- [04 — Fleet endpoints and grey mode](issues/04-fleet-endpoints-grey-mode.md):
+  pricklepants is the WG hub and the likely rendezvous; buzz is down and
+  excluded. Grey mode is the physical toggle: strict (per-SSID allowlist) vs
+  permissive (any available), used only with prior permission.
+
+## Route
+
+- **Foundations:** 05 (portal/transport inventory), 06 (Tang + LUKS on
+  OpenWrt), 11 (fleet rendezvous), 12 (bench kit).
+- **PoC:** 09 builds the image, 10 flashes and measures.
+- **Behaviour:** 13 (uplink/portal state machine), 14 (vault/unlock), 15
+  (grey-mode toggle), 16 (hotspot/routing/kill-switch).
+- **Exit:** 17 (acceptance field test), 18 (ADRs + runbook).
+- **Deferred:** 07 (multipath bonding research), 08 (Liminix parity, blocked by
+  the PoC), second radio/YubiKey via powered hub.
+
+## Open inputs
+
+Facts still to gather, not design decisions:
+
+- Whether the operator can delegate an NS subdomain for iodine (and to which
+  host), and whether pricklepants can host Tang, SSH:443 and iodine without
+  conflicting with existing services.
+- Flash chip part number/endurance and the real STA+AP throughput penalty from
+  ticket 10.
+- Whether OpenWrt 25.12 packages `cryptsetup`, `clevis`/`jose` (or whether a
+  small custom Tang client is needed) from ticket 06.
+- USB card-reader model, card capacity and power behaviour under load.
+- Power-bank capacity and measured runtime.
+
+## Not yet specified
+
+- Final runtime: OpenWrt vs Liminix. Depends on ticket 08's effort estimate and
+  the PoC measurements; not decidable before then.
+- How far portal automation goes: click-through/terms/voucher replay is
+  tractable; JS/captcha/SSO may remain a manual setup-AP flow.
+- Second-radio adapter choice and whether it earns its power/hub complexity
+  (v2).
+- YubiKey as an unlock factor via a powered hub (post-v1; the one-port limit is
+  the constraint).
+- Management plane: whether the device should expose SSH over WG, metrics, or
+  remote logging, and to which fleet host.
+- IPv6 on the hotspot: blocked, or tunneled if the VPS path supports it.
+
+## Out of scope
+
+- MPTCP or a custom kernel on the Mango for v1; only researched (07).
+- A second radio or USB LTE dongle in v1; planned for v2.
+- buzz as an endpoint while it is broken.
+- Commercial VPN providers; the tunnel terminates in the fleet.
+- Replacing the Mango with different hardware.
+- Captive-portal *server* functionality for other clients.
+- True zero-touch boot with secrets encrypted at rest and no hardware root of
+  trust: impossible on this board; the setup-AP fallback is accepted.

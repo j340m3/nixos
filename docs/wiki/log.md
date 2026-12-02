@@ -1138,3 +1138,23 @@ as `ENC[...]` and that every host importing the aspect is an age recipient.
 The captive-portal prototype moved to `modules/_parked/captive-portal.nix`
 (import-tree skips it) with `.scratch/captive-portal/spec.md`; no host enables
 it.
+
+## 2026-12-02 — GL-MT300N-V2 travel router: Liminix vs OpenWrt 25.12 [network] [router]
+
+Researched whether the GL.iNet GL-MT300N-V2 "Mango" (MT7628NN, 128 MB RAM,
+16 MB NOR, one 2.4 GHz radio, no SD) should run Liminix or OpenWrt 25.12 as a
+battery travel router, and whether MPTCP bonding is feasible.
+
+Verdict: stock OpenWrt 25.12 + travelmate. Liminix builds a working AP image for
+this exact board (kernel 5.15.137, mt7603e + mt7628_e2.bin, 15.7 MiB firmware
+partition) but ships no WiFi-client (`wpa_supplicant` is absent from the tree),
+no WireGuard service or kernel symbol, no extroot, no generations, and cannot
+replace the kernel in place — updates are `levitate` + reflash. MPTCP is out:
+`# CONFIG_MPTCP is not set` in 25.12's generic `config-6.12`, the mt76x8
+`config.buildinfo` has no override, and OMR's maintainer rules out 16 MB/MIPS
+hardware. Throughput reality: WireGuard 19.4–35 Mbit/s measured vs 45 claimed;
+AP+STA on the single radio is same-channel and costs an unquantified amount.
+
+Six source pages (Liminix device, OpenWrt 25.12 mt76x8, travelmate, OMR,
+MT7628 throughput, TL-MR3020 v3 field report), four concept pages and one
+synthesis; index updated. No Nix code touched.

@@ -464,6 +464,63 @@ fleet updates. Decision in
 facts and module mechanics are in the
 [synthesis](syntheses/woody-quiet-hours.md).
 
+## GL-MT300N-V2 travel router: Liminix vs OpenWrt 25.12 (2026-12-02)
+
+Purpose: decide the firmware and feature stack for a GL.iNet GL-MT300N-V2
+"Mango" (MT7628NN 580 MHz, 128 MB RAM, 16 MB NOR, 1x USB 2.0, one 2.4 GHz
+radio, no SD) as a battery travel router. Research only — no Nix code modified.
+
+**Bottom line:** stock OpenWrt 25.12 + travelmate; Liminix is a viable Nix-built
+AP image for this board but has no WiFi-client, WireGuard, portal or generation
+machinery, and cannot update its kernel in place. MPTCP bonding is infeasible
+(no kernel MPTCP in 25.12, OMR unsupported on mt76x8/16 MB, single radio).
+
+### Questions and where they are answered
+
+| # | Question | Short answer | Page |
+|---|---|---|---|
+| 1 | Liminix on this exact device | AP + USB storage work (kernel 5.15.137, mt7603e/mt7628_e2.bin); no STA, no WireGuard, no extroot, no image size published | [liminix-on-mt7628](concepts/liminix-on-mt7628.md) |
+| 2 | Liminix as flake input / cross / CI / updates | No `flake.nix` (flake-compat or `perSystem` package); hours-long first cross build; Hydra job exists, no cache; `update.sh` has no generations and cannot replace the kernel | [liminix-glm300n-v2](sources/liminix-glm300n-v2.md) |
+| 3 | OpenWrt 25.12 stack | travelmate 2.4.9 + mwan3 + optional extroot + WireGuard; apk not opkg; MPTCP absent | [openwrt-travel-router-stack](concepts/openwrt-travel-router-stack.md) |
+| 4 | MPTCP end-to-end | Both ends need it; stock kernel has `# CONFIG_MPTCP is not set`; needs a VPS or a custom kernel | [mptcp-bonding-requirements](concepts/mptcp-bonding-requirements.md) |
+| 5 | Throughput / STA+AP cost | WG 19.4–35 Mbit/s measured (45 claimed); AP+STA same channel, "noticeable" cost, unquantified | [mt7628-throughput](sources/mt7628-throughput.md) |
+| 6 | Prior art | travelmate (best), OMR (architecture only), same-SoC field report, GL.iNet vendor fork | [mango-travel-router](syntheses/mango-travel-router.md) |
+
+### Pages
+
+- [Synthesis](syntheses/mango-travel-router.md) — six answers, hard blockers,
+  recommendation, on-device verification plan.
+- [Liminix on MT7628](concepts/liminix-on-mt7628.md) — what works, what is
+  missing, flake integration, update path.
+- [OpenWrt travel-router stack](concepts/openwrt-travel-router-stack.md) —
+  travelmate/mwan3/extroot/WG/DNS/MPTCP on mt76x8 with package sizes.
+- [MPTCP bonding requirements](concepts/mptcp-bonding-requirements.md) —
+  end-to-end conditions, kernel/flash/CPU budget, verdict.
+- [WiFi AP+STA on one radio](concepts/wifi-sta-ap-single-radio.md) — mt76
+  interface combinations, same-channel constraint, measurement plan.
+
+Sources:
+
+- [Liminix GL-MT300N-V2](sources/liminix-glm300n-v2.md) — device definition,
+  kernel config, services, updater/levitate, CI.
+- [OpenWrt 25.12 mt76x8](sources/openwrt-25.12-mt76x8.md) — DTS partitions,
+  image size, package index, `CONFIG_MPTCP` off.
+- [travelmate](sources/travelmate.md) — 2.4.9 README: options, `.login` scripts,
+  VPN hook, single-radio warning.
+- [OpenMPTCProuter](sources/openmptcprouter.md) — v0.65 architecture and
+  maintainer statements on 16 MB / MIPS hardware.
+- [MT7628 throughput](sources/mt7628-throughput.md) — wg-bench, field
+  benchmarks, techdata.
+- [TL-MR3020 v3 field report](sources/openwrt-mr3020-travel-router-fieldreport.md)
+  — same-SoC extroot/WG/travelmate operational lessons.
+
+### Open uncertainties
+
+- Liminix image size for this device is unpublished; no measurement was made.
+- The AP+STA throughput penalty on this radio is documented only qualitatively.
+- Whether Liminix's 5.15 kernel can be swapped for the in-tree 25.12/6.12.113
+  source set on this device is untested (works for `gl-mt300a`).
+
 ## Conventions
 
 - Claims in concept/synthesis pages cite the source pages inline.
