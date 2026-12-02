@@ -1,7 +1,7 @@
 # 05 — Captive-portal and tunnel-transport inventory
 
 Type: research
-Status: claimed
+Status: open
 Blocked by:
 
 ## Question
@@ -20,3 +20,7 @@ techniques to feed the login engine (13). Cover:
 Write the findings to `docs/wiki/` (sources + a concept page) and link them from
 the `## Answer` when resolved. Do **not** edit `index.md` or `log.md`; return the
 one-line index entries instead.
+
+## Comments
+
+- 2026-12-02: Research subagent failed with "Free usage limit reached" (quota exhausted; fallback model unavailable); returned to the frontier. Re-dispatch when quota is available.
