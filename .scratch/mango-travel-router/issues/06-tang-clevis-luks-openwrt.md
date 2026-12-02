@@ -1,7 +1,7 @@
 # 06 — Tang + LUKS on OpenWrt/mipsel
 
 Type: research
-Status: claimed
+Status: open
 Blocked by:
 
 ## Question
@@ -19,3 +19,7 @@ How do we implement the secrets vault on OpenWrt 25.12 without systemd?
 
 Write to `docs/wiki/` and link the pages from the `## Answer`. Do **not** edit
 `index.md` or `log.md`; return the index entries instead.
+
+## Comments
+
+- 2026-12-02: Research subagent failed with "Free usage limit reached"; returned to the frontier. Re-dispatch when quota is available.

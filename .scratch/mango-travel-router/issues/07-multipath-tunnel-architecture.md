@@ -1,7 +1,7 @@
 # 07 — Multipath tunnel architecture
 
 Type: research
-Status: claimed
+Status: open
 Blocked by:
 
 ## Question
@@ -18,3 +18,7 @@ Cover server-side proxying, per-path latency/loss handling, carriage of UDP and
 WireGuard, CPU cost on a 580 MHz single core, and an x86 PoC plan. Deliver a
 recommendation and a kill criterion (what measurement says "not worth it").
 This is a research track, not a v1 dependency.
+
+## Comments
+
+- 2026-12-02: Research subagent failed with "Free usage limit reached"; returned to the frontier. Re-dispatch when quota is available.
