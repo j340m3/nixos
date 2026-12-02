@@ -53,6 +53,29 @@ fragment before moving on to the next", so throughput scales with DNS
 responsiveness, not with raw link bandwidth. This is why a 20 ms path yields
 tens of kbit/s, and a 1 ms path yields Mbit/s.
 
+### Delegation and name length (README + `iodined(8)`, re-fetched 2026-12-02)
+
+- "We use a short name for the subdomain, to keep as much space as possible
+  available for the data traffic." The NS target "must be a name (not an IP
+  address), and that name itself must have an `A` record (not a `CNAME`)."
+- `-M namelen`: maximum upstream hostname length, **default 255**, usable range
+  about 100–255. Lowering it trades upstream bandwidth for downstream
+  bandwidth and stabilises flaky relays.
+- The man page calls the topdomain "normally a subdomain to a domain you own"
+  and says "Use a short domain name to get better throughput"; it does not
+  forbid the apex. Delegating the apex at the registrar is the same NS
+  mechanism applied at the zone root.
+- `-c` (server) **disables the client-IP check** for DNS server clusters; it is
+  not compression. It widens replay/injection exposure and is called out in the
+  SECURITY section.
+- Coexistence: `-l listen_ip`, `-p port` (serve on non-53), `-b dnsport`
+  (forward non-tunnel queries to a real resolver; "not fully transparent").
+- `-n auto|external_ip` controls the address returned in NS responses (useful
+  behind NAT). `-i max_idle_time` supports on-demand activation.
+- Security: login is challenge-response MD5, but all other data is "NOT
+  encrypted"; the man page recommends SSH/VPN inside the tunnel and a firewall
+  on the tun interface that allows only the SSH/VPN port.
+
 ## dnscat2 — encrypted C&C over DNS
 
 - Explicitly **not** a general-purpose "get off a hotel network" tool: "This

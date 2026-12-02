@@ -72,7 +72,59 @@ Do not `cat` the file: it contains the SSIDs and PSKs in plaintext.
 Before deploying a secret change, run `just check-wifi-secrets-live` on the
 operator machine; it decrypts and validates lengths without printing values.
 
-## 5. Loose ends (say the word and I'll take one of them)
+## 5. Mango rendezvous (ticket 11)
+
+The travel router reaches the fleet three ways, in order of preference:
+WireGuard (pricklepants, udp/55025), SSH/SOCKS on tcp/443 (pricklepants),
+iodine DNS tunnel on udp+tcp/53 (jessie). Tang unlocks the vault over
+https/443 on **mrpotatohead**, deliberately not the WG hub: a hub outage must
+not also block vault unlock. Repo side is done; the steps below are the
+operator half.
+
+### DNS (at the registrar, before the first deploy)
+
+- `A/AAAA tang.kauderwels.ch` -> mrpotatohead.
+- `A ns1.kauderwels.ch` -> jessie. It must be an **A/AAAA record, never a
+  CNAME**, and the delegation points at a name, never an IP.
+- Delegate the **apex `y0u.pw`** (`NS ns1.kauderwels.ch`, at the registrar).
+  Apex is the shortest possible topdomain; keep the zone empty. Rationale and
+  the per-query overhead table: [wiki](wiki/concepts/iodine-domain-delegation.md).
+
+### Deploy
+
+Push, then let comin pick it up (`sudo systemctl restart comin` on each host)
+or `just rebuild <host>`: jessie (iodine), mrpotatohead (Tang + ACME cert),
+pricklepants (443 stream front). Nothing is enabled on a host until this step.
+
+### Verify
+
+```bash
+dig +short NS y0u.pw @1.1.1.1            # -> ns1.kauderwels.ch
+dig @ns1.kauderwels.ch -t NS y0u.pw      # delegation visible on jessie
+curl -s https://tang.kauderwels.ch/adv | head -c 80   # 200 + JWS body
+ssh -p 443 <wheel-user>@pricklepants                    # banner, no TLS
+ssh -p 443 -D 1080 <wheel-user>@pricklepants            # SOCKS5 on :1080
+curl --socks5-hostname 127.0.0.1:1080 https://ifconfig.me
+```
+
+`tang-show-keys 8443` **on mrpotatohead** prints the thp; pin that value in
+the vault's clevis binding (ticket 14). Pinning the thp is what makes a
+compromised DNS answer harmless.
+
+### Rotate and revoke
+
+| Secret | Rotate | Revoke a lost device |
+|---|---|---|
+| WireGuard peer | `just wg update mango --rotate-psk`, rebuild the WG hosts | `just wg delete mango`, rebuild the WG hosts |
+| Tang keys | `sudo systemctl stop tang && sudo rm -rf /var/lib/tang && sudo systemctl start tang`, then re-pin the new thp | `sudo systemctl disable --now tang && sudo rm -rf /var/lib/tang` — Tang stays off and every old binding fails closed |
+| iodine password | `just snano secrets/services/iodine/secrets.yaml`, rebuild jessie | same: rotate; there is no per-client identity |
+
+The iodine password is read from stdin by `iodined` (never argv). Get it for a
+manual client run with `just snano` or:
+`SOPS_AGE_KEY="$(rbw get age-key-nixos | xargs)" sops -d secrets/services/iodine/secrets.yaml` —
+do not paste the output into a transcript or a shell history.
+
+## 6. Loose ends (say the word and I'll take one of them)
 
 - **Note (not a task):** nixpkgs 26.11 removed Nextcloud's declarative
   `adminuser`/`adminpassFile`. An existing install keeps its admin in the DB;

@@ -13,6 +13,32 @@ This repo uses [sops-nix](https://github.com/Mic92/sops-nix) with [age](https://
 
 The Justfile sets `SOPS_AGE_KEY` from `rbw get age-key-nixos` and `AGE_PUBLIC_KEY` from the RBW entry. The `py3` recipe runs Python with `pyyaml` in a `nix-shell`.
 
+### From the dev machine (and agents)
+
+The admin age identity lives in Bitwarden, entry `age-key-nixos`: the password
+field is the secret identity (`AGE-SECRET-KEY-…`), the username field is the
+public recipient (`age1…`). `rbw` is installed and configured; there is no key
+file on the dev machine.
+
+`just` exports the identity for every recipe, so `just snano <path>`,
+`just wg <subcommand>` and `just py3 <script>` work without extra setup. For a
+raw sops invocation outside the Justfile, expand it the same way:
+
+```bash
+SOPS_AGE_KEY="$(rbw get age-key-nixos | xargs)" sops -d secrets/hosts/woody/secrets.yaml >/dev/null
+```
+
+Rules for scripted/agent use:
+
+- prefer the purpose-built tools (`just wg …`, `scripts/rotate-secrets.py`,
+  `scripts/publish-host-keys.py`) over decrypt-edit-reencrypt by hand;
+- never echo the key, put a secret value in argv, or leave plaintext in the
+  repo or `/tmp`;
+- `just wg add` prints the generated client config (private key included) to
+  stdout — redirect it to a `0600` file outside the repo and do not print it;
+- if `rbw` is locked it prompts through pinentry; a headless session should ask
+  the operator to unlock, not bypass the agent.
+
 ### Publish host SSH identity
 
 `scripts/publish-host-keys.py` bootstraps a host's declarative SSH identity:

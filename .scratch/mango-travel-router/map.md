@@ -98,6 +98,14 @@ carries `task` and `prototype` tickets, not only decisions.
   sysupgrade leaves ~8.4 MiB in the firmware partition. The AP is open and
   PoC-only until ticket 16 derives its key from the vault. Flashing and all
   on-device measurement belong to ticket 10.
+- [11 — Fleet rendezvous](issues/11-fleet-rendezvous.md): the `mango` peer
+  (10.66.66.13) is provisioned by `just wg add` (keys stay in sops, never in
+  argv). Services are split so one failure does not take the bootstrap down:
+  WireGuard hub stays pricklepants; Tang + its ACME vhost live on mrpotatohead
+  (not the hub); the SSH/SOCKS 443 front is pricklepants (nginx stream, no-SNI
+  → sshd:42069, TLS → the 442 vhost); iodine runs on jessie with the **apex**
+  `y0u.pw` delegated by NS record to `ns1.kauderwels.ch` (an A record). The
+  iodine tunnel is unencrypted, so only SSH/SOCKS crosses it.
 - [19 — Direct Tang reachability](issues/19-direct-tang-reachability.md):
   Tang is reached directly over HTTPS/443, not only through WG. MITM was never
   the reason for WG; WG gave per-device revocation and kept Tang private. With
@@ -107,9 +115,9 @@ carries `task` and `prototype` tickets, not only decisions.
 
 ## Route
 
-- **Foundations:** 11 (fleet rendezvous), 12 (bench kit); 05 (portal/transport
-  inventory), 06 (Tang + LUKS on OpenWrt) and 19 (direct Tang reachability) are
-  resolved.
+- **Foundations:** 12 (bench kit) remains; 11 (fleet rendezvous), 05
+  (portal/transport inventory), 06 (Tang + LUKS on OpenWrt) and 19 (direct Tang
+  reachability) are resolved.
 - **PoC:** 09 builds the image (resolved), 10 flashes and measures.
 - **Behaviour:** 13 (uplink/portal state machine), 14 (vault/unlock), 15
   (grey-mode toggle), 16 (hotspot/routing/kill-switch).
@@ -122,10 +130,12 @@ carries `task` and `prototype` tickets, not only decisions.
 
 Facts still to gather, not design decisions:
 
-- Whether the operator can delegate an NS subdomain for iodine (and to which
+- ~~Whether the operator can delegate an NS subdomain for iodine (and to which
   host), and whether pricklepants can host the HTTPS reverse proxy for Tang,
   SSH:443 and iodine without conflicting with existing services; the Tang
-  hostname/cert and whether 443 is free are unverified.
+  hostname/cert and whether 443 is free are unverified.~~ Resolved by ticket
+  11: the operator owns `y0u.pw` and delegates its apex to jessie; Tang lives on
+  mrpotatohead on 443, the SSH 443 front on pricklepants, iodine on jessie.
 - Where `vault.jwe` lives (card vs NOR) and how its backups are protected now
   that it is a bearer credential.
 - Flash chip part number/endurance and the real STA+AP throughput penalty from

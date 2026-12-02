@@ -96,6 +96,14 @@
         "10.66.66.12/32",
         "fd42:42:42::c/128"
       ]
+    },
+    {
+      "name": "mango",
+      "public_key": "wtLNLU1uAM+f+7kmMXP/eXQe0qglVOSFZqSnQI3UpmE=",
+      "allowed_ips": [
+        "10.66.66.13/32",
+        "fd42:42:42::d/128"
+      ]
     }
   ]
 }

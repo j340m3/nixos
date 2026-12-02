@@ -34,6 +34,9 @@ in
         inputs.self.modules.nixos.system-default
         inputs.self.modules.nixos.artifact-update
         inputs.self.modules.nixos.wireguard
+        # Ticket 11: sshd on 443 (TLS stays on the 442 vhost behind it) so a
+        # network that only allows 443 still gives an ssh -D SOCKS hop.
+        inputs.self.modules.nixos.ssh443
         # nebula via the lighthouse flavor (roster-derived am_lighthouse); it
         # also brings the remote-build accept side
         inputs.self.modules.nixos.nebula-lighthouse
@@ -143,7 +146,9 @@ in
         settings.KbdInteractiveAuthentication = lib.mkDefault false;
         settings.PermitRootLogin = "no";
         settings.AllowGroups = [ "wheel" ];
-        settings.AllowTcpForwarding = "no";
+        # Ticket 11: the 443 fallback is only useful as an `ssh -D` SOCKS hop.
+        # "local" still refuses remote (-R) forwards.
+        settings.AllowTcpForwarding = lib.mkForce "local";
         settings.ClientAliveCountMax = 2;
         settings.MaxAuthTries = 3;
         settings.MaxSessions = 2;
@@ -171,6 +176,10 @@ in
       };
 
       security.sudo.wheelNeedsPassword = true;
+
+      # Ticket 11: 443 is a stream front; no-SNI (an SSH banner) goes to sshd,
+      # TLS goes to the self-signed vhost on 442.
+      services.ssh443.enable = true;
 
       services.nginx = {
         enable = true;

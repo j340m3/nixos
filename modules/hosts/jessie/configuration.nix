@@ -39,7 +39,12 @@
         inputs.self.modules.nixos.minecraft-java
         inputs.self.modules.nixos.acme
         inputs.self.modules.nixos.radicle-seed
+        # Ticket 11: DNS tunnel on 53 for the y0u.pw apex (ports are free here;
+        # radicle owns 443 and is left untouched).
+        inputs.self.modules.nixos.iodine
       ];
+
+      services.iodineServer.enable = true;
 
       # Inlined from ./_hardware-configuration.nix (zero host-local glue, ADR 0014).
       boot.initrd.availableKernelModules = [

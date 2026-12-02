@@ -12,7 +12,8 @@
       lib,
       pkgs,
       ...
-    }: {
+    }:
+    {
       imports = [
         inputs.disko.nixosModules.disko
         inputs.sops-nix.nixosModules.sops
@@ -34,6 +35,10 @@
         inputs.self.modules.nixos.logging
         inputs.self.modules.nixos.nextcloud
         inputs.self.modules.nixos.wireguard
+        # Ticket 11: Tang + its ACME-fronted HTTPS vhost. Deliberately not the
+        # WireGuard hub, so a hub outage does not also block vault unlock.
+        inputs.self.modules.nixos.acme
+        inputs.self.modules.nixos.tang
 
       ];
 
@@ -92,6 +97,13 @@
             };
           };
         };
+      };
+
+      # Ticket 11: Tang on loopback :8443, public only as
+      # https://tang.kauderwels.ch/adv (ACME, thp-pinned by clients).
+      services.tangServer = {
+        enable = true;
+        domain = "tang.kauderwels.ch";
       };
 
       # WG NAT masquerades out the WAN iface (module default is jessie's eth0)

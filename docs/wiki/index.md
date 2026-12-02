@@ -437,6 +437,9 @@ Measured figures are kept separate from vendor claims.
   the never-automate list.
 - [Tunnel transports](concepts/tunnel-transports.md) — DNS/ICMP/TCP/UDP/SSH
   inventory, throughput and MTU model, detectability, legal/automation policy.
+- [iodine delegation and names](concepts/iodine-domain-delegation.md) — why
+  the topdomain's length is upstream overhead, apex vs subdomain delegation,
+  the `y0u.pw` plan, and the server-side 53/firewall/security checklist.
 
 ### Synthesis
 

@@ -1242,3 +1242,16 @@ also hashes the BOM, whose timestamp changes every build; with that and a
 pinned `SOURCE_DATE_EPOCH`, `nix build --rebuild` reproduces the NAR hash.
 Image not yet flashed; ticket 10 owns bring-up. Index
 updated; Nix code added, so `just check` covers the new module.
+
+## [2026-12-02] ingest | iodine delegation and the shortest tunnel name
+
+Researched the iodine README and `iodined(8)` for the Mango's DNS fallback and
+the newly bought `y0u.pw`. Findings: the topdomain is per-query upstream
+overhead; `-M` defaults to 255 (range ~100–255); the NS target must be a name
+with an `A` record, not a `CNAME`; the man page only says the topdomain is
+"normally a subdomain", so the apex can be delegated at the registrar, at the
+cost of the whole zone belonging to iodine. Fleet decision: delegate the apex
+`y0u.pw`, keep Tang and other names under `kauderwels.ch`, and run the tunnel
+only as an SSH transport. Added
+[concepts/iodine-domain-delegation.md](concepts/iodine-domain-delegation.md)
+and extended [sources/dns-tunnel-tools.md](sources/dns-tunnel-tools.md).

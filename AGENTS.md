@@ -21,6 +21,25 @@ The invariant is enforced by `scripts/check-protected-files.sh`, which runs as
 part of `just check` and on its own via `just check-protected`. The policy is
 recorded in [ADR-0020](docs/adr/0020-keep-flake-lock-local.md).
 
+## Secrets access
+
+The admin sops age identity is in Bitwarden as entry `age-key-nixos` (password
+field = secret identity, username field = public recipient). `rbw` holds it;
+there is no key file on the dev machine.
+
+- **Use `just`.** It exports the key for every recipe:
+  `export SOPS_AGE_KEY := \`rbw get age-key-nixos | xargs\``.
+  `just snano …`, `just wg …` and `just py3 …` therefore work as-is.
+- **Raw sops:** `SOPS_AGE_KEY="$(rbw get age-key-nixos | xargs)" sops …`.
+- **Prefer the tools over hand-editing:** `just wg add|show|export|update|delete`
+  (WireGuard peers; writes `wireguard-peers.json` plus both sops files),
+  `scripts/rotate-secrets.py`, `scripts/publish-host-keys.py`.
+- **Never** echo the key, pass a secret in argv, or write plaintext into the
+  repo. `just wg add` prints a client config: redirect it to a `0600` file
+  outside the repo if it is needed, and never `cat` it into the transcript.
+- If `rbw` is locked it prompts via pinentry; a headless agent must ask the
+  operator to unlock it, never bypass it. Details: `docs/wiki/sources/rbw.md`.
+
 ## Documentation is tracked
 
 `docs/wiki/`, `docs/adr/` and `docs/superpowers/` are normal tracked paths.
