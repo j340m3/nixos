@@ -17,19 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Wiki pages that are intentionally not committed yet. Remove an entry once the
 # page lands, so a future break of the same path is reported again.
-PENDING = {
-    "docs/wiki/sources/mptcp-cves-2025.md",
-    "docs/wiki/concepts/mptcp-defaults-check-disable.md",
-    "docs/wiki/syntheses/mptcp-repo-assessment.md",
-    "docs/wiki/syntheses/rnsh-retirement-audit.md",
-    "docs/wiki/concepts/rnsh-listener-security.md",
-    "docs/wiki/sources/rnsh-bundled-rnsh.md",
-    "docs/wiki/sources/rns-shared-instance-rpc.md",
-    "docs/wiki/sources/rust-reticulum-implementations.md",
-    "docs/wiki/sources/rns-advisories-and-threat-model.md",
-    # referenced by concepts/php-serving-modes-risk.md; not committed yet
-    "docs/wiki/sources/nixpkgs-nextcloud-module.md",
-}
+#
+# Empty since the 2026-12-02 vault commit: every referenced page is tracked.
+PENDING: set[str] = set()
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
