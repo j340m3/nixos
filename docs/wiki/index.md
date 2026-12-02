@@ -419,6 +419,45 @@ feature intent lives in
 - [NixOS module patterns for networking](sources/nixos-module-patterns-networking.md)
   — option/systemd/firewall idioms with iodine/dnsmasq examples.
 
+## Captive portal technique inventory (2026-12)
+
+Purpose: implementation-oriented inventory of how portals are detected, how
+their login flows work, and which tunnel transports survive on a filtered
+network. Researched for the Mango travel router's boot-time login engine
+(ticket 05, feeding ticket 13); complements the 2026-11 strategy ladder above.
+Measured figures are kept separate from vendor claims.
+
+### Concepts
+
+- [Captive portal detection](concepts/captive-portal-detection.md) — CAPPORT
+  (RFC 8908/8910), HTTP probe baselines, DNS-interception rules, port matrix and
+  failure taxonomy.
+- [Captive portal auth flows](concepts/captive-portal-auth-flows.md) — flow
+  classes, classification recipe, form replay, NAT/MAC semantics, handoff and
+  the never-automate list.
+- [Tunnel transports](concepts/tunnel-transports.md) — DNS/ICMP/TCP/UDP/SSH
+  inventory, throughput and MTU model, detectability, legal/automation policy.
+
+### Synthesis
+
+- [Portal login engine inputs](syntheses/portal-login-engine-inputs.md) —
+  state machine, classifier JSON contract, handler registry, time budgets and a
+  fake-portal test matrix for ticket 13.
+
+### Sources
+
+- [RFC 8908/8910 CAPPORT](sources/rfc8908-8910-capport.md) — API fields,
+  DHCP option 114 / DHCPv6 option 103 / RA option 37 discovery, TLS-validation
+  constraint.
+- [Portal detection probes](sources/portal-detection-probes.md) — measured
+  probe bodies and status codes, Windows NCSI, NetworkManager, openNDS.
+- [Portal auth flows](sources/portal-auth-flows.md) — openNDS/pfSense flow
+  taxonomy, FAS, vouchers (with the single-use contradiction noted).
+- [DNS tunnel tools](sources/dns-tunnel-tools.md) — iodine protocol and measured
+  throughput, dnscat2, dns2tcp.
+- [ICMP/UDP/TCP tunnels](sources/icmp-udp-tcp-tunnels.md) — ptunnel-ng, udp2raw,
+  wstunnel, AmneziaWG, glorytun/OMR, SSH/CONNECT, MTU budget.
+
 ## Log analysis and store-and-forward (2026-11-04)
 
 Purpose: choose a reporting/analysis layer for the existing rsyslog archive
@@ -490,6 +529,9 @@ machinery, and cannot update its kernel in place. MPTCP bonding is infeasible
 
 - [Synthesis](syntheses/mango-travel-router.md) — six answers, hard blockers,
   recommendation, on-device verification plan.
+- [Portal login engine inputs](syntheses/portal-login-engine-inputs.md) —
+  ticket 05 inventory: detection, auth flows, tunnel transports and the
+  boot-time state machine.
 - [Liminix on MT7628](concepts/liminix-on-mt7628.md) — what works, what is
   missing, flake integration, update path.
 - [OpenWrt travel-router stack](concepts/openwrt-travel-router-stack.md) —

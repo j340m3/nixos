@@ -1158,3 +1158,18 @@ AP+STA on the single radio is same-channel and costs an unquantified amount.
 Six source pages (Liminix device, OpenWrt 25.12 mt76x8, travelmate, OMR,
 MT7628 throughput, TL-MR3020 v3 field report), four concept pages and one
 synthesis; index updated. No Nix code touched.
+
+## 2026-12-02 — captive-portal technique inventory for the Mango login engine [network] [router]
+
+Resolved ticket 05. Nine new pages: five sources (RFC 8908/8910 CAPPORT,
+detection probes, openNDS/pfSense auth flows, DNS tunnel tools, ICMP/UDP/TCP
+tunnels), three concepts (detection, auth flows, transports) and one synthesis
+(the login-engine contract for ticket 13).
+
+Key findings: CAPPORT is authoritative when present but rare, so HTTP probes
+plus TLS validation are primary; a portal that MITMs 443 with an unknown CA is
+hostile, not a login flow. Automate only click-through, terms, voucher and
+stored-credential flows; hand off JS/captcha/SSO/payment. Tunnels are opt-in:
+iodine measures 43.6–677 kbit/s up and 131 kbit/s–2.46 Mbit/s down depending on
+path (unencrypted), while ICMP/TCP/UDP alternatives are slower or need special
+egress. Index updated; no Nix code changed.

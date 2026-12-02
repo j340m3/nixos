@@ -1,7 +1,7 @@
 # 05 — Captive-portal and tunnel-transport inventory
 
 Type: research
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
@@ -20,6 +20,32 @@ techniques to feed the login engine (13). Cover:
 Write the findings to `docs/wiki/` (sources + a concept page) and link them from
 the `## Answer` when resolved. Do **not** edit `index.md` or `log.md`; return the
 one-line index entries instead.
+
+## Answer
+
+Resolved 2026-12-02. Nine pages in `docs/wiki/`:
+
+- Detection: `concepts/captive-portal-detection.md` (plus
+  `sources/rfc8908-8910-capport.md`, `sources/portal-detection-probes.md`).
+- Auth flows: `concepts/captive-portal-auth-flows.md` (plus
+  `sources/portal-auth-flows.md`).
+- Transports: `concepts/tunnel-transports.md` (plus
+  `sources/dns-tunnel-tools.md`, `sources/icmp-udp-tcp-tunnels.md`).
+- Login-engine contract: `syntheses/portal-login-engine-inputs.md`.
+
+**Findings.** CAPPORT (RFC 8908/8910) is authoritative when present but rarely
+deployed; HTTP probes plus TLS validation are the primary classifier. A portal
+that MITMs 443 with an unknown CA is hostile, not a login flow. Automate
+click-through, terms, voucher and stored-credential flows only; hand off
+JS/captcha/SSO/payment to a browser on the client device.
+
+**Tunnels** are opt-in, reachability not throughput: iodine is the only measured
+tool (43.6–677 kbit/s up, 131 kbit/s–2.46 Mbit/s down; unencrypted); ICMP/TCP/
+UDP alternatives are slower or need special egress. Policy: never automate
+payment, captcha, MFA/SSO, credential stuffing, MAC spoofing or quota evasion.
+
+The state machine, classifier JSON contract, handler registry, time budgets and
+fake-portal test matrix for ticket 13 are in the synthesis.
 
 ## Comments
 

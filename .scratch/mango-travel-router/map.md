@@ -66,6 +66,12 @@ carries `task` and `prototype` tickets, not only decisions.
   pricklepants is the WG hub and the likely rendezvous; buzz is down and
   excluded. Grey mode is the physical toggle: strict (per-SSID allowlist) vs
   permissive (any available), used only with prior permission.
+- [05 — Captive-portal and tunnel-transport inventory](issues/05-captive-portal-technique-inventory.md):
+  CAPPORT is authoritative when present but rare, so HTTP probes plus TLS
+  validation classify the network; a 443 MITM with an unknown CA is hostile.
+  Automate click-through/terms/voucher/stored credentials only; hand off
+  JS/captcha/SSO/payment. Tunnels are opt-in: iodine is tens to hundreds of
+  kbit/s and unencrypted.
 
 ## Route
 
