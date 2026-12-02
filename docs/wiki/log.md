@@ -1200,7 +1200,20 @@ synthesis (clevis vs custom).
 Findings: cryptsetup 2.8.0-r1, jose 11 and tang 15 are packaged for
 mipsel_24kc; clevis and luksmeta are not, but the Tang pin is ~300 lines of
 bash+jose+curl and can be vendored. LUKS2's default Argon2 memory is capped at
-64 MiB on 128 MB RAM; format with 8 MiB. Unlock only after a fresh WG handshake,
-with curl bound to the WG interface and Tang firewalled to the WG zone. PSKs
-are rendered into the tmpfs overlay and wiped on shutdown; no swap. Fail-closed
-to the setup AP when Tang/WG is unavailable. Index updated; no Nix code changed.
+64 MiB on 128 MB RAM; format with 8 MiB. Originally specified unlocking only
+after a fresh WG handshake, with curl bound to the WG interface and Tang
+firewalled to the WG zone; **superseded by the direct-HTTPS revision below**.
+PSKs are rendered into the tmpfs overlay and wiped on shutdown; no swap.
+Fail-closed to the setup AP when Tang is unavailable. Index updated; no Nix code
+changed.
+
+## 2026-12-02 — Tang reachability revised to direct HTTPS (ticket 19) [security] [router]
+
+Revised the vault unlock decision: Tang is now reached directly over HTTPS/443
+behind a reverse proxy with a pinned `thp`, not only through WireGuard. MITM
+was not the reason for WG; WG was for per-device revocation and keeping Tang
+private. With one device, a global disable plus key rotation is acceptable.
+`vault.jwe` is therefore a bearer credential; the loss response is disable Tang,
+rotate keys and delete the old ones. WG-only and hybrid WG+mTLS are archived in
+the new reachability synthesis. Ticket 06's packaging/PBKDF/clevis findings
+stand.

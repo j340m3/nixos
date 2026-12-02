@@ -1,11 +1,14 @@
 # LUKS + Tang unlock on OpenWrt 25.12 (no systemd)
 
 Design for the Mango secrets vault: a LUKS2 partition on the USB card whose
-key is bound to a Tang server, reachable only through WireGuard, unlocked into
-RAM during boot, and wiped on shutdown. Package facts:
-[OpenWrt 25.12 packages](../sources/openwrt-25.12-cryptsetup-tang.md); protocol
-and pin scripts: [Tang/clevis](../sources/tang-protocol-clevis-pins.md); PBKDF
-and wiping: [cryptsetup 2.8](../sources/cryptsetup-luks2-pbkdf-memory.md).
+key is bound to a Tang server reachable directly over HTTPS/443, unlocked into
+RAM during boot, and wiped on shutdown. The JWE is a bearer credential; the
+revocation story is disabling Tang and rotating keys. Reachability options:
+[direct HTTPS vs WireGuard](../syntheses/tang-reachability-options.md). Package
+facts: [OpenWrt 25.12 packages](../sources/openwrt-25.12-cryptsetup-tang.md);
+protocol and pin scripts:
+[Tang/clevis](../sources/tang-protocol-clevis-pins.md); PBKDF and wiping:
+[cryptsetup 2.8](../sources/cryptsetup-luks2-pbkdf-memory.md).
 
 Labels: **[measured]** = package index, source code or man page read directly;
 **[inference]** = engineering judgement from those facts, not tested on the
@@ -44,7 +47,7 @@ plus libcryptsetup.
 
 ```
 slot 0  recovery passphrase   printed, offline, high entropy     [never on device]
-slot 1  32 random bytes       wrapped by Tang → vault.jwe file   [public ciphertext]
+slot 1  32 random bytes       wrapped by Tang → vault.jwe file   [bearer credential]
 ```
 
 Format (one-off, on the router or a workstation with the same cryptsetup):
@@ -57,11 +60,13 @@ cryptsetup luksAddKey --key-slot 0 --pbkdf pbkdf2 --iter-time 1000 /dev/sda2  # 
 ```
 
 Then produce the JWE from the slot-1 key with the clevis *encrypt* pin
-(`clevis encrypt tang '{"url":"http://<wg-ip>:9090","thp":"<pinned sig thumbprint>"}'`).
-`vault.jwe` is not a secret: it is useless without a network path to Tang, so it
-may live next to the LUKS header (plaintext partition on the card) or in NOR.
-Keeping it in NOR is a deliberate convenience, not a PSK in flash
-**[inference]**.
+(`clevis encrypt tang '{"url":"https://tang.example","thp":"<pinned sig thumbprint>"}'`).
+`vault.jwe` **is a bearer credential** once Tang is publicly reachable: anyone
+with the file and a path to Tang can unlock. It may live next to the LUKS header
+on the card or in NOR, but backups and copies must be treated as sensitive, and
+a leaked JWE is revoked by disabling Tang or rotating keys, not by hiding the
+file. Keeping it in NOR is not a PSK in flash, but it is not harmless ciphertext
+either **[inference]**.
 
 Unlock is then:
 
@@ -72,30 +77,32 @@ clevis-decrypt-tang < /etc/mango/vault.jwe | cryptsetup open --key-file - /dev/s
 `cryptsetup open --key-file -` reads the key from stdin; the pipe keeps it out
 of argv and out of the filesystem.
 
-## 4. Unlocking only over WireGuard
+## 4. Unlocking over HTTPS
 
-Three independent layers **[inference, from measured primitives]**:
+Tang is reachable directly over HTTPS/443, behind a reverse proxy with a valid
+certificate. The client pins the Tang signing-key thumbprint (`thp`); TLS
+protects the transport, but the JWE's embedded advertisement is what detects a
+swapped Tang key.
 
-1. **Server side:** Tang listens on 9090 and the fleet firewall accepts it only
-   from the WireGuard zone; no WAN port-forward. Revoking the router's WG peer
-   therefore removes Tang access — this is the revocation story.
-2. **Client routing:** the Tang address is only reachable via the `wg0` route
-   (no default-route fallback; verify with `ip route get <tang-ip>`).
-3. **Socket binding:** call curl as `curl --interface if!wg0 …` so the request
-   is bound to the interface even if a route to the address appears elsewhere.
-   curl(1) documents `if!<name>` and fails with error 45 if the interface is
-   absent, so a missing tunnel fails closed **[measured]**.
-
-Gate the unlock on a fresh handshake rather than on `wg0` merely existing:
-`wg show wg0 latest-handshakes` prints the epoch seconds of the last handshake
-per peer (0 = never) **[measured, wg(8)]**. Require
-`now - hs < 180` before attempting Tang, then retry the whole probe.
+1. **Server side:** `tangd -l -p 9090` listens only on loopback or the proxy's
+   private address; the reverse proxy terminates TLS on 443. Do not expose
+   `tangd` directly to the WAN. No WireGuard zone rule is required.
+2. **Client:** POST to `https://<tang-host>/rec/<kid>` with the pinned `thp`.
+   The HTTPS certificate must validate; a captive portal or TLS-intercepting
+   proxy fails closed.
+3. **No handshake gate:** do **not** wait for `wg0` or check
+   `latest-handshakes`. The vault unlocks before WireGuard, so a network that
+   blocks UDP/51820 can still unlock and then fall back to another transport.
 
 Boot order without systemd: procd has `START=` ordering but no dependency
-graph; use a small init script plus `/etc/hotplug.d/iface/` on `wg0` `ifup`.
-The vault service must run **before** travelmate tries saved WPA2 networks,
-otherwise the first boot after power loss blocks on an unavailable PSK. Order:
-bootstrap uplink → wg → vault → reconfigure WiFi → travelmate.
+graph; use a small init script plus `/etc/hotplug.d/iface/`. The vault service
+must run **before** travelmate tries saved WPA2 networks, otherwise the first
+boot after power loss blocks on an unavailable PSK. Order:
+bootstrap uplink → Tang over HTTPS → vault → reconfigure WiFi → travelmate →
+WireGuard for traffic.
+
+If Tang is unreachable, fail closed to the setup AP; never fall back to a
+cached JWE or a weaker path.
 
 ## 5. Injecting the PSKs and wiping them
 
@@ -124,17 +131,20 @@ device. Details and caveats: [WiFi secret handling](wpa-supplicant-secret-handli
 
 | failure | behaviour | mitigation |
 |---|---|---|
-| Tang unreachable (no bootstrap uplink, WG down, server down) | unlock fails; retry 3× with backoff; **start setup AP**, vault stays locked | fail-closed by design; cached advertisement cannot decrypt (server must participate) **[measured: protocol]** |
-| Handshake stale / peer revoked | same as unreachable | check `latest-handshakes`; setup AP |
-| Clock skew (no RTC, 1970 after power loss) | **no effect on the Tang exchange** — no timestamps in `/adv`/`/rec` or in the JWE header **[measured from protocol/scripts]**; `wg` replay protection uses a monotonic TAI64N counter, not wall time **[inference]** | clock only matters for `apk`/HTTPS and WPA-Enterprise certificates |
-| Tang key rotation | old keys hidden with a leading `.` still answer `/rec/<kid>`; new bindings use new keys **[measured]**; deleting old keys breaks stored JWEs | keep old keys for the fleet's lifetime; re-bind (re-encrypt `vault.jwe` + `luksChangeKey`) before deletion |
-| Lost/stolen device | WG peer revocation removes Tang reachability; the card alone is undecryptable **[inference from Tang's trust model]** | revoke peer; if the JWE may have leaked, rotate Tang keys and re-bind every device |
+| Tang unreachable (no bootstrap uplink, HTTPS proxy/Tang down) | unlock fails; retry 3× with backoff; **start setup AP**, vault stays locked | fail-closed by design; cached advertisement cannot decrypt (server must participate) **[measured: protocol]** |
+| Tang disabled / old keys deleted | same as unreachable | check HTTPS and `thp`; setup AP; re-enable Tang or restore keys only if the device is trusted |
+| Clock skew (no RTC, 1970 after power loss) | **no effect on the Tang exchange** — no timestamps in `/adv`/`/rec` or in the JWE header **[measured from protocol/scripts]**; `wg` replay protection uses a monotonic TAI64N counter, not wall time **[inference]** | clock matters for HTTPS certificate validation, `apk` and WPA-Enterprise certificates |
+| Tang key rotation | old keys hidden with a leading `.` still answer `/rec/<kid>`; new bindings use new keys **[measured]**; deleting old keys breaks stored JWEs | keep old keys only until `vault.jwe` is re-bound, then delete them; with one device this is a single re-wrap |
+| Lost/stolen device | disable Tang immediately; the card alone is undecryptable, but `vault.jwe` is a bearer credential **[inference from Tang's trust model]** | temporary disable is not revocation; permanent revocation is rotate keys, delete the old keys, then re-bind the replacement |
 | Card absent / corrupt | vault cannot be mounted | recovery passphrase (slot 0) + offline LUKS header backup; otherwise setup AP and re-enter PSKs manually |
 | Bad `vault.jwe` (restored from old card) | `jose jwe dec` fails or Tang `/rec` 404s | keep header+JWE backups paired; test restore |
 
 Note the asymmetry: Tang cannot distinguish devices, so **network reachability
-is the whole authorization model**. Everything else (peer revocation, firewall,
-route pinning) exists to make that reachability revocable.
+is the whole authorization model**. With direct HTTPS, `vault.jwe` is the bearer
+token; disabling Tang removes the oracle, and rotating keys revokes old JWEs
+permanently. WG-only and hybrid mTLS exist only as archived options
+([reachability synthesis](../syntheses/tang-reachability-options.md)); they are
+not part of the v1 flow.
 
 ## 7. Footprint summary (measured package sizes, estimated RAM)
 

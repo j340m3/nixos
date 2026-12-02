@@ -26,6 +26,10 @@ Write to `docs/wiki/` and link the pages from the `## Answer`. Do **not** edit
 
 ## Answer
 
+> **Revised 2026-12-02:** Tang is reached directly over HTTPS/443, not only
+> through WireGuard. See ticket 19. The packaging, PBKDF, clevis and PSK
+> injection findings below stand; the reachability details reflect the revision.
+
 **Packaging.** `cryptsetup 2.8.0-r1` **is** in the 25.12.6 `mipsel_24kc` feed
 (285.6 KB apk, 624,640 B installed), built with
 `--with-default-luks-format=LUKS2 --with-crypto_backend=kernel`; it pulls
@@ -50,15 +54,15 @@ open --key-file - /dev/sda2 vault`.
 (`sources/tang-protocol-clevis-pins.md`,
 `syntheses/tang-clevis-vs-custom-openwrt.md`)
 
-**Binding and WG-only unlock.** LUKS2 keyslot 1 holds 32 random bytes wrapped by
-Tang into `vault.jwe` (public ciphertext, may live on the card or in NOR); slot
-0 is a printed recovery passphrase. Unlock after a fresh handshake
-(`wg show wg0 latest-handshakes`) with `curl --interface if!wg0` so the request
-cannot escape the tunnel, and only after `ip route get <tang>` resolves via
-`wg0`. Server-side, Tang listens on 9090 and the firewall accepts only from the
-WG zone — revocation of the router's WG peer is the entire access-control story,
-because Tang is stateless, anonymous and unauthenticated.
-(`concepts/luks-tang-unlock-flow.md`)
+**Binding and unlock.** LUKS2 keyslot 1 holds 32 random bytes wrapped by Tang
+into `vault.jwe` (a bearer credential, may live on the card or in NOR); slot 0
+is a printed recovery passphrase. Unlock directly over HTTPS/443 through a
+reverse proxy with a valid certificate and a pinned `thp`; do not wait for
+`wg0` or bind curl to an interface. Tang is stateless, anonymous and
+unauthenticated, so anyone with the JWE and a path to Tang can unlock; the loss
+response is disable Tang, then rotate and delete old keys.
+(`concepts/luks-tang-unlock-flow.md`,
+`syntheses/tang-reachability-options.md`)
 
 **PSK injection and wiping.** After unlock, read the PSK map from the mounted
 vault, render `option encryption 'psk2'` / `option key '…'` into
@@ -71,15 +75,16 @@ dm-crypt key from kernel memory). No swap, no `zram-swap`; "wipe" means no disk
 copy and no live process, not DRAM scrubbing.
 (`concepts/wpa-supplicant-secret-handling.md`)
 
-**Failure modes.** Tang unreachable/WG down → retries then **setup AP**, vault
+**Failure modes.** Tang unreachable/HTTPS down → retries then **setup AP**, vault
 stays locked (fail-closed; the advertisement alone cannot decrypt). **Clock skew
 is a non-issue** for the exchange — no `exp`/`iat` in `/adv`, `/rec` or the JWE
 header — it only matters for apk/HTTPS and WPA-Enterprise certs. **Rotation:**
 old keys hidden with a leading `.` still serve `/rec/<kid>`, so stored JWEs keep
 working; deleting them breaks old bindings — re-bind first. **Lost device:**
-revoke the WG peer; the card alone is undecryptable; rotate Tang keys if the JWE
-may have leaked. **Card lost/corrupt:** recovery passphrase slot + offline
-header backup, else setup AP and manual PSK entry.
+disable Tang; the card alone is undecryptable, but `vault.jwe` is a bearer
+credential, so rotate and delete the old keys if it may have leaked. **Card
+lost/corrupt:** recovery passphrase slot + offline header backup, else setup AP
+and manual PSK entry.
 (`concepts/luks-tang-unlock-flow.md`)
 
 **Versus a custom `tang`+`cryptsetup` script.** Full clevis is the wrong port (C
@@ -88,3 +93,12 @@ LUKS wrapper, or an ash rewrite to drop bash (0.69 MB); 1–2 days. A **JWE-only
 variant** (no LUKS, ~0.9 MB, no Argon2/flash cost) is the fallback if the
 3.3 MB closure or PBKDF memory blocks the 16 MB image, at the cost of the
 encrypted log/backup volume ticket 14 asks for.
+
+## Revision (2026-12-02)
+
+Reachability is **direct HTTPS/443** (ticket 19). The "Binding and WG-only
+unlock" paragraph is historical; do not implement the WG handshake gate or the
+`if!wg0` binding. Tang sits behind an HTTPS reverse proxy with a valid
+certificate and a pinned `thp`; `vault.jwe` is a bearer credential. Loss
+response: disable Tang, then rotate and delete the old keys. Everything else in
+the Answer stands.

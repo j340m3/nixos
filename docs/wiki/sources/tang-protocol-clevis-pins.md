@@ -24,8 +24,10 @@ Consequences that matter for the Mango design:
   appear in `/adv` or in the JWE header consumed by the pin scripts (see
   below). Time is not part of the binding.
 - **Anyone who can reach Tang can decrypt a copy of the JWE.** Authorization is
-  entirely network reachability — which is exactly why the router must reach
-  Tang only through WireGuard.
+  entirely network reachability, so `vault.jwe` is a bearer credential when Tang
+  is publicly reachable. The Mango reaches Tang directly over HTTPS/443; on loss
+  the response is to disable Tang and rotate keys, not to rely on a hidden URL
+  ([reachability synthesis](../syntheses/tang-reachability-options.md)).
 
 ## REST surface
 
@@ -106,7 +108,7 @@ offline or on a workstation, decryption cannot.
   ([OpenWrt packages](openwrt-25.12-cryptsetup-tang.md)).
 - The pins are GPL-3.0-or-later; vendoring them into the router image is a
   licensing choice, not a technical blocker.
-- The 25.12 `curl --interface if!wg0` form binds the socket to the WireGuard
-  device (curl(1): "Interface name. If the provided name does not match an
-  existing interface, curl returns with error 45"), which is how the client can
-  be forced onto the tunnel even if a default route to the Tang address exists.
+- The archived WG-only option bound curl to `wg0` with `curl --interface if!wg0`
+  (curl(1): "Interface name. If the provided name does not match an existing
+  interface, curl returns with error 45"). The v1 direct-HTTPS client does not
+  bind an interface; it validates the HTTPS certificate and pins `thp`.

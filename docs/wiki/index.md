@@ -558,10 +558,14 @@ Sources:
 
 ### Tang + LUKS vault (ticket 06)
 
+- [Tang reachability: direct HTTPS vs WireGuard](syntheses/tang-reachability-options.md)
+  — why direct HTTPS won for v1, rotation/revocation runbook, archived WG-only
+  and hybrid mTLS options.
 - [Tang client options: clevis vs custom](syntheses/tang-clevis-vs-custom-openwrt.md)
   — five options, recommendation (vendor the pin scripts), effort and risks.
 - [LUKS + Tang unlock on OpenWrt](concepts/luks-tang-unlock-flow.md) — keyslot
-  layout, WG-only gating, boot order, RAM/flash budget, failure-mode table.
+  layout, direct HTTPS/443 gating, boot order, RAM/flash budget, failure-mode
+  table.
 - [WiFi secret injection and wiping](concepts/wpa-supplicant-secret-handling.md)
   — UCI+wifi reload vs wpa_cli, tmpfs precondition, what "wipe" guarantees.
 - [OpenWrt 25.12 cryptsetup/tang packages](sources/openwrt-25.12-cryptsetup-tang.md)
@@ -601,6 +605,10 @@ Sources:
   aggregate is unknown.
 - The LUKS2 Argon2 cost and cryptsetup RSS on the Mango are unmeasured; the
   8 MiB recipe is derived from the 64 MiB cap.
+- `vault.jwe` is a bearer credential once Tang is public; where it is stored
+  and how backups are protected are still undecided.
+- The HTTPS reverse-proxy hostname/certificate for Tang (pricklepants?) and
+  whether 443 is free are unverified.
 
 ## Conventions
 

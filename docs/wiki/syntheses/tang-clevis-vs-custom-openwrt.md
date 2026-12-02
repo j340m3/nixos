@@ -58,12 +58,12 @@ implementation of the protocol, not a library. Curve is EC P-521 (`ECMR`), JWE
    ([PBKDF facts](../sources/cryptsetup-luks2-pbkdf-memory.md)).
 2. Add keyslot 0 = printed recovery passphrase (PBKDF2, ~1 s).
 3. Add keyslot 1 = 32 random bytes; pipe them to
-   `clevis encrypt tang '{"url":"http://<wg-ip>:9090","thp":"<pinned sig
+   `clevis encrypt tang '{"url":"https://tang.example","thp":"<pinned sig
    thumbprint>"}'` and store the JWE as `vault.jwe`.
 4. Pin the signer thumbprint (`thp`) rather than using `-y`; a `-y` bind trusts
    whatever advertisement it fetched, which is the one thing the thumbprint
    check exists to prevent.
-5. Boot test: unlock only after a fresh WG handshake; fail to setup AP on any
+5. Boot test: unlock over HTTPS **before** WireGuard; fail to setup AP on any
    error; time the unlock on the real 580 MHz CPU.
 
 ## Effort and risks
@@ -77,8 +77,10 @@ implementation of the protocol, not a library. Curve is EC P-521 (`ECMR`), JWE
   bash is unacceptable, port to ash before shipping, and keep the upstream
   scripts as the test oracle.
 - Third risk: **JWE/provisioning coupling** — the URL embedded in the JWE must
-  be the WG-reachable address, not a LAN/hostname that only resolves on the
-  fleet side.
+  be the public HTTPS URL, not a WG-only address or a LAN hostname that only
+  resolves on the fleet side. The reachability decision (direct HTTPS, with
+  WG-only archived) is in
+  [Tang reachability options](tang-reachability-options.md).
 
 ## Open uncertainties
 

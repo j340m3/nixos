@@ -41,8 +41,10 @@ carries `task` and `prototype` tickets, not only decisions.
   `just check` for host evals and `just docs-check` after Markdown changes.
 - Policy: the operator has prior permission on every network where permissive
   ("grey") mode is used. Grey mode is gated by the physical toggle and scoped by
-  a per-SSID allowlist. No network PSK is ever stored in NOR. Tang is reachable
-  only through WireGuard, so revoking the `mango` peer on loss locks the vault.
+  a per-SSID allowlist. No network PSK is ever stored in NOR. Tang is reached
+  directly over HTTPS/443; the JWE is a bearer credential, so the loss response
+  is disable Tang and rotate keys. WG-only and hybrid mTLS are archived in 19
+  and the wiki.
 - Skills for sessions: `research`, `grilling`, `domain-modeling`.
 
 ## Decisions so far
@@ -54,9 +56,10 @@ carries `task` and `prototype` tickets, not only decisions.
 - [02 — Storage, secrets and unlock](issues/02-storage-secrets-unlock.md):
   read-only squashfs + `tmpfs` overlay with the config baked into the image;
   NOR is written only by sysupgrade. The LUKS vault holding network PSKs lives
-  on the USB card and is Tang-bound over WireGuard. WG keys may be obfuscated
-  locally and are revoked on loss. No PSK in NOR, ever. Bootstrap is open
-  network or ethernet → WG → Tang → unlock into RAM; otherwise setup AP.
+  on the USB card and is Tang-bound over HTTPS/443 (direct). WG keys may be
+  obfuscated locally and are revoked on loss. No PSK in NOR, ever. Bootstrap is
+  open network or ethernet → Tang unlock → inject PSKs → WG for traffic;
+  otherwise setup AP.
 - [03 — Uplinks, bonding and hardware horizon](issues/03-uplinks-bonding-hardware.md):
   v1 uplinks are WAN ethernet + one radio as STA (hotspot on the same channel);
   `mwan3` failover, not aggregation. "Bond everything" means a userspace
@@ -76,9 +79,10 @@ carries `task` and `prototype` tickets, not only decisions.
   cryptsetup 2.8.0, jose 11 and tang 15 are packaged for mipsel_24kc;
   clevis/luksmeta are not, so vendor the bash+jose Tang pin (~300 lines) or
   rewrite it in ash. LUKS2's default Argon2 is capped at 64 MiB on this board;
-  force 8 MiB. Gate unlock on a fresh WG handshake with `curl --interface
-  if!wg0`; Tang listens only in the WG zone, so peer revocation is the access
-  control. Inject PSKs into the tmpfs overlay and wipe on shutdown.
+  force 8 MiB. Expose Tang directly over HTTPS/443 behind a reverse proxy with a
+  valid certificate and pinned `thp`; there is no WG gate. The JWE is a bearer
+  credential, so on loss disable Tang and rotate/delete the old keys. Inject
+  PSKs into the tmpfs overlay and wipe on shutdown.
 - [07 — Multipath tunnel architecture](issues/07-multipath-tunnel-architecture.md):
   only an OMR-style userspace IP tunnel (mud/glorytun) carries TCP, UDP and
   WireGuard over one uplink with per-path health; MPTCP + proxy is TCP-only and
@@ -86,11 +90,18 @@ carries `task` and `prototype` tickets, not only decisions.
   the encrypted-throughput ceiling (~19–35 Mbit/s) makes aggregation ≈ one
   path, so v1 stays failover and the track is gated on an x86 PoC with explicit
   kill criteria.
+- [19 — Direct Tang reachability](issues/19-direct-tang-reachability.md):
+  Tang is reached directly over HTTPS/443, not only through WG. MITM was never
+  the reason for WG; WG gave per-device revocation and kept Tang private. With
+  one device, a global disable is acceptable, and direct unlock decouples boot
+  from WG. `vault.jwe` is a bearer credential; the loss response is disable
+  Tang, rotate and delete old keys. WG-only and hybrid mTLS are archived.
 
 ## Route
 
 - **Foundations:** 11 (fleet rendezvous), 12 (bench kit); 05 (portal/transport
-  inventory) and 06 (Tang + LUKS on OpenWrt) are resolved.
+  inventory), 06 (Tang + LUKS on OpenWrt) and 19 (direct Tang reachability) are
+  resolved.
 - **PoC:** 09 builds the image, 10 flashes and measures.
 - **Behaviour:** 13 (uplink/portal state machine), 14 (vault/unlock), 15
   (grey-mode toggle), 16 (hotspot/routing/kill-switch).
@@ -104,8 +115,11 @@ carries `task` and `prototype` tickets, not only decisions.
 Facts still to gather, not design decisions:
 
 - Whether the operator can delegate an NS subdomain for iodine (and to which
-  host), and whether pricklepants can host Tang, SSH:443 and iodine without
-  conflicting with existing services.
+  host), and whether pricklepants can host the HTTPS reverse proxy for Tang,
+  SSH:443 and iodine without conflicting with existing services; the Tang
+  hostname/cert and whether 443 is free are unverified.
+- Where `vault.jwe` lives (card vs NOR) and how its backups are protected now
+  that it is a bearer credential.
 - Flash chip part number/endurance and the real STA+AP throughput penalty from
   ticket 10.
 - Whether the ~3.3 MB cryptsetup+lvm2 closure and the 8 MiB Argon2 recipe fit
@@ -114,6 +128,19 @@ Facts still to gather, not design decisions:
   Mango work.
 - USB card-reader model, card capacity and power behaviour under load.
 - Power-bank capacity and measured runtime.
+
+## Backlog
+
+Archived options, not current route:
+
+- **WG-only Tang** — per-device revocation and Tang off the public internet;
+  the JWE is harmless without WG. Bootstrap depends on WG reachability. See 19
+  and the
+  [reachability synthesis](../../docs/wiki/syntheses/tang-reachability-options.md).
+- **Hybrid WG + direct HTTPS with mTLS** — WG-independent bootstrap plus
+  per-device revocation; adds a client certificate and reverse-proxy mTLS. See
+  19 and the
+  [reachability synthesis](../../docs/wiki/syntheses/tang-reachability-options.md).
 
 ## Not yet specified
 
