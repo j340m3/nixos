@@ -681,6 +681,18 @@ in
       nix.distributedBuilds = lib.mkForce false;
       nix.settings.trusted-users = [ "jeromeb" ];
 
+      # 2026-12-03: nixos-upgrade failed with
+      #   error: getting attributes of path "/run/binfmt": No such file or directory
+      # The dynamic qemu wrapper makes nixpkgs add /run/binfmt to
+      # nix.settings.extra-sandbox-paths; nix stats every entry while setting
+      # up a sandbox, so when tmpfiles did not create the directory *every*
+      # build fails, including x86_64 ones. The static emulator uses the
+      # kernel's F flag (the interpreter is preloaded at registration), so the
+      # sandbox path is not needed at all and the publisher cannot be taken
+      # down by a missing /run/binfmt. Host-local on purpose: the static qemu
+      # closure is ~264M, which the 1-2G VPS builders should not carry.
+      boot.binfmt.preferStaticEmulators = true;
+
       # ADR 0018: publisher for the artifact-first clients plus slinky's
       # kernel (aarch64 under binfmt; the rest of its closure substitutes
       # from cache.nixos.org). woody already evals the whole flake hourly for

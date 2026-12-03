@@ -93,6 +93,20 @@ Enrollment is split dial-side/accept-side:
   `nix.nrBuildUsers = 64`, `max-jobs = 6`, and
   `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]` on x86_64 hosts.
 
+The dynamic emulator has a sharp edge: when a registration is not
+`fixBinary`, nixpkgs puts `/run/binfmt` in `nix.settings.extra-sandbox-paths`,
+and nix stats every entry while setting up a sandbox. If tmpfiles did not
+create the directory (`d /run/binfmt 0755 -`), **every** build on the host
+fails, including x86_64 ones: `error: getting attributes of path
+"/run/binfmt": No such file or directory` — observed on woody 2026-12-03.
+Woody now sets `boot.binfmt.preferStaticEmulators = true`: the static qemu is
+preloaded by the kernel's `F` flag at registration, so `extra-sandbox-paths`
+drops `/run/binfmt` entirely and a missing directory cannot break the
+publisher. It is host-local because the static qemu closure is ~264M versus
+~126M for the dynamic one; the 1-2G VPS builders keep the dynamic emulator.
+A host stuck on the old configuration can be unblocked once with
+`systemd-tmpfiles --create --prefix /run/binfmt` before the next build.
+
 Builders are accelerators only: absent or unreachable ⇒ fallback to local
 builds (ADR-0000 update independence). No host may require another to update.
 
