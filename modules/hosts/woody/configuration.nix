@@ -226,6 +226,25 @@ in
         };
       };
 
+      # Celery beat persists its schedule in SQLite under the NAS dataDir. A
+      # malformed file made paperless-scheduler crash-loop 148 times on
+      # 2026-12-14 and took the web/consumer units down with it (they are
+      # PartOf= it). Rebuilding the schedule from the configured beat entries
+      # is safe, so verify it before every start and move a broken DB aside
+      # instead of crash-looping until someone notices.
+      systemd.services.paperless-scheduler.serviceConfig.ExecStartPre = lib.mkAfter ''
+        db=${config.services.paperless.dataDir}/celerybeat-schedule.db
+        if [ -e "$db" ] && [ "$(${pkgs.sqlite}/bin/sqlite3 "$db" 'PRAGMA quick_check;' 2>/dev/null)" != "ok" ]; then
+          stamp=$(${pkgs.coreutils}/bin/date +%Y%m%d-%H%M%S)
+          echo "paperless: celerybeat db is malformed, moving it aside to $db.corrupt-$stamp" >&2
+          for f in "$db" "$db-wal" "$db-shm"; do
+            if [ -e "$f" ]; then
+              ${pkgs.coreutils}/bin/mv "$f" "$f.corrupt-$stamp"
+            fi
+          done
+        fi
+      '';
+
       # Gotenberg 8.36 OTEL env silencing (paperless companion)
       systemd.services.gotenberg.environment = {
         OTEL_METRICS_EXPORTER = "none";
