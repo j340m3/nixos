@@ -177,8 +177,9 @@
               Type = "oneshot";
               # Bound the run: a stalled NAS or a slow uplink must not hold the
               # job (and the uplink) for days. The next daily run resumes
-              # incrementally.
-              RuntimeMaxSec = "4h";
+              # incrementally. RuntimeMaxSec is ignored for Type=oneshot; the
+              # whole run is the "start" phase, so TimeoutStartSec bounds it.
+              TimeoutStartSec = "4h";
             };
             script = ''
               set -euo pipefail
@@ -228,7 +229,8 @@
             path = [ pkgs.rclone ];
             serviceConfig = {
               Type = "oneshot";
-              RuntimeMaxSec = "4h";
+              # See nas-filen-copy: oneshot ignores RuntimeMaxSec.
+              TimeoutStartSec = "4h";
             };
             script = ''
               set -euo pipefail
