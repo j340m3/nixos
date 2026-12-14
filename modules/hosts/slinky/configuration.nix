@@ -86,6 +86,25 @@
       zramSwap = {
         memoryPercent = 50;
       };
+
+      # BTF is unusable for this kernel: it is cross-built under binfmt on
+      # woody, and the host BTF tools (resolve_btfids / libbpf, built with
+      # GCC 16.2 and glibc 2.44) fail on the 6.12 RPi sources
+      # (`asm/ptrace.h: unknown type name '__u128'`, discarded-qualifier
+      # errors under -Werror). That broke every artifact-publisher build of
+      # slinky. Nothing on the uConsole consumes BTF, so turn it off for the
+      # target config; revisit when the RPi tree or the toolchain catches up.
+      boot.kernelPatches = [
+        {
+          name = "disable-btf";
+          patch = null;
+          structuredExtraConfig = {
+            DEBUG_INFO_BTF = lib.mkOverride 90 lib.kernel.no;
+            DEBUG_INFO_BTF_MODULES = lib.mkOverride 90 lib.kernel.no;
+          };
+        }
+      ];
+
       # Enables DHCP on each ethernet and wireless interface.
       networking.useDHCP = lib.mkDefault true;
 
