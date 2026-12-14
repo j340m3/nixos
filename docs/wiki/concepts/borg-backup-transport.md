@@ -44,10 +44,25 @@ Secondary reasons the mount is a poor fit regardless:
 - `modules/hosts/woody/configuration.nix` mounts that export; the paths in
   `modules/services/borg-server.nix` (`/mnt/nas/borgbackup/<host>`) do not
   change.
-- Off-site copy stays `rclone copy /mnt/nas/borgbackup filen:backup/nas-borgbackup`
-  (a `oneshot` in `modules/services/borg-server.nix`). `rclone copy` is a
-  different animal from mounting: it reads the source itself and does its own
-  transfer/retry loop, so the FUSE caveats above do not apply to it.
+- Off-site copies are two `oneshot` units in `modules/services/borg-server.nix`,
+  both `rclone copy` (a different animal from mounting: it reads the source
+  itself and does its own transfer/retry loop, so the FUSE caveats above do not
+  apply):
+  - `nas-filen-copy` mirrors only the **declared** borg repos (derived from
+    `services.borgbackup.repos` plus the rnsh bridge repo) to
+    `filen:backup/nas-borgbackup/<repo>`. It must never glob the share root:
+    that root also holds Immich media, and the old whole-tree job uploaded
+    ~235 G of it and failed after ~16 h every day.
+  - `immich-filen-copy` mirrors only the irreplaceable Immich trees, `upload/`
+    and `library/`, to the same Filen prefix. `thumbs/`, `encoded-video/` and
+    `profile/` are regenerable; `backups/` is the Immich DB dump already pushed
+    by `postgresqlBackup`; `myfolder/` and `.Trash-1000` are not Immich data.
+- `rclone copy` never deletes, so both cloud copies are append-only: pruning on
+  the NAS cannot propagate into the off-site copy.
+- Both jobs carry `--bwlimit 4M`, `RuntimeMaxSec=4h` and their own `onFailure`,
+  and run one hour apart (`05:30` / `06:30`) so a long media copy cannot starve
+  the repo mirror. `*.partial` is excluded: incomplete borg segments are not
+  part of a consistent repo and read back as `input/output error` from the NAS.
 
 ### Migration order matters
 

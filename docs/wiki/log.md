@@ -1255,3 +1255,14 @@ cost of the whole zone belonging to iodine. Fleet decision: delegate the apex
 only as an SSH transport. Added
 [concepts/iodine-domain-delegation.md](concepts/iodine-domain-delegation.md)
 and extended [sources/dns-tunnel-tools.md](sources/dns-tunnel-tools.md).
+
+## [2026-12-14] synthesis | off-site copies: declared repos, not the share root
+
+woody's `nas-filen-copy` walked `/mnt/nas/borgbackup`, which on the Synology is
+the share root shared with Immich media (`upload/`, `library/`, `thumbs/`,
+`encoded-video/`, `profile/`, `backups/`, `myfolder/`, `.Trash-1000`). Every
+night it re-hashed ~235 G and saturated the uplink for ~16 h. The unit now
+enumerates the declared `services.borgbackup.repos` plus the rnsh bridge repo,
+excludes `*.partial`, and runs with `--bwlimit 4M` / `RuntimeMaxSec=4h`. Immich
+originals get their own append-only job (`upload/` + `library/`, 06:30).
+Recorded in [concepts/borg-backup-transport.md](concepts/borg-backup-transport.md).
