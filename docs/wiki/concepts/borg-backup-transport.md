@@ -44,15 +44,24 @@ Secondary reasons the mount is a poor fit regardless:
 - `modules/hosts/woody/configuration.nix` mounts that export; the paths in
   `modules/services/borg-server.nix` (`/mnt/nas/borgbackup/<host>`) do not
   change.
+- `pricklepants` is the one repo **not** on the NAS: the RNS bridge
+  (`services.reticulum.rnshBorg.repoPath`) serves it from woody-local disk
+  `/var/lib/borgbackup/pricklepants`, and its `services.borgbackup.repos` ssh
+  entry (the ADR-0015 rollback transport) points at that same directory. One
+  repository, two transports; `repoPaths` is `lib.unique`d so prune/copy visit
+  it once. The 2026-11-18 storage move rewrote the ssh entry to
+  `/mnt/nas/borgbackup/pricklepants`, which produced an empty duplicate repo
+  and a Filen destination collision — do not re-point it without moving the
+  live repo to NFS/SMB first.
 - Off-site copies are two `oneshot` units in `modules/services/borg-server.nix`,
   both `rclone copy` (a different animal from mounting: it reads the source
   itself and does its own transfer/retry loop, so the FUSE caveats above do not
   apply):
   - `nas-filen-copy` mirrors only the **declared** borg repos (derived from
-    `services.borgbackup.repos` plus the rnsh bridge repo) to
-    `filen:backup/nas-borgbackup/<repo>`. It must never glob the share root:
-    that root also holds Immich media, and the old whole-tree job uploaded
-    ~235 G of it and failed after ~16 h every day.
+    `services.borgbackup.repos`, plus the rnsh bridge repo when it is not
+    already declared) to `filen:backup/nas-borgbackup/<repo>`. It must never
+    glob the share root: that root also holds Immich media, and the old
+    whole-tree job uploaded ~235 G of it and failed after ~16 h every day.
   - `immich-filen-copy` mirrors only the irreplaceable Immich trees, `upload/`
     and `library/`, to the same Filen prefix. `thumbs/`, `encoded-video/` and
     `profile/` are regenerable; `backups/` is the Immich DB dump already pushed
@@ -66,8 +75,9 @@ Secondary reasons the mount is a poor fit regardless:
 
 ### Migration order matters
 
-`services.borgbackup.repos` already points at `/mnt/nas/borgbackup/<host>`, and
-the current entry is `noauto` + `x-systemd.automount`. If a borg job runs before
+`services.borgbackup.repos` already points at `/mnt/nas/borgbackup/<host>`
+(except `pricklepants`, which stays woody-local behind the RNS bridge), and the
+current entry is `noauto` + `x-systemd.automount`. If a borg job runs before
 the transport is migrated, the automount fires and borg **creates a fresh empty
 repo at the destination**. So: set up NFS/SMB → migrate the tree → only then let
 the timers run.

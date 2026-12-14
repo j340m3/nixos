@@ -1263,6 +1263,18 @@ the share root shared with Immich media (`upload/`, `library/`, `thumbs/`,
 `encoded-video/`, `profile/`, `backups/`, `myfolder/`, `.Trash-1000`). Every
 night it re-hashed ~235 G and saturated the uplink for ~16 h. The unit now
 enumerates the declared `services.borgbackup.repos` plus the rnsh bridge repo,
-excludes `*.partial`, and runs with `--bwlimit 4M` / `RuntimeMaxSec=4h`. Immich
-originals get their own append-only job (`upload/` + `library/`, 06:30).
-Recorded in [concepts/borg-backup-transport.md](concepts/borg-backup-transport.md).
+excludes `*.partial`, and runs with `--bwlimit 4M` / `TimeoutStartSec=4h` (the
+units are `Type=oneshot`, which ignores `RuntimeMaxSec`). Immich originals get
+their own append-only job (`upload/` + `library/`, 06:30). Recorded in
+[concepts/borg-backup-transport.md](concepts/borg-backup-transport.md).
+
+## [2026-12-14] fix | one pricklepants repo, not two
+
+The rnsh bridge has always served `/var/lib/borgbackup/pricklepants`, but the
+2026-11-18 storage move also rewrote the `services.borgbackup.repos` ssh entry
+to `/mnt/nas/borgbackup/pricklepants`. Pricklepants' client dials the bridge,
+so that NAS directory stayed an empty scaffold while prune/copy walked both
+paths and the Filen copy mapped both to one destination. The ssh entry (ADR-0015
+rollback transport) now points at the same woody-local repo as the bridge, and
+`repoPaths` is `lib.unique`d. The empty NAS directory can be deleted. The repo
+stays off the rclone FUSE mount until the tree moves to NFS/SMB.

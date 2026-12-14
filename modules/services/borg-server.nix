@@ -12,19 +12,19 @@
       # so a glob like /mnt/nas/borgbackup/* would feed Immich directories to
       # `borg prune` and upload 235 G of media to Filen. Derive the list from
       # the declared repos instead; adding a repo automatically enrolls it.
-      nasRepoPaths = map (repo: repo.path) (lib.attrValues config.services.borgbackup.repos);
+      declaredRepoPaths = map (repo: repo.path) (lib.attrValues config.services.borgbackup.repos);
 
       # The RNS bridge serves pricklepants' repo from woody's local disk
-      # (/var/lib/borgbackup/pricklepants), outside services.borgbackup.repos.
-      # It is live and append-only-served, so it needs the same prune and the
-      # same off-site copy; otherwise it is the one repo with a single copy.
-      # On hosts that point repoPath at a parent tree, the config-file check
-      # below skips the parent (it is not itself a borg repository).
+      # (/var/lib/borgbackup/pricklepants). Its ssh declaration points at the
+      # same directory (rollback transport, ADR-0015), so the two transports
+      # reference one repository; lib.unique keeps the walkers from visiting
+      # it twice. On hosts that point repoPath at a parent tree, the
+      # config-file check below skips the parent (not itself a repo).
       bridgeRepoPaths = lib.optional config.services.reticulum.rnshBorg.enable (
         toString config.services.reticulum.rnshBorg.repoPath
       );
 
-      repoPaths = nasRepoPaths ++ bridgeRepoPaths;
+      repoPaths = lib.unique (declaredRepoPaths ++ bridgeRepoPaths);
 
       # Generic per-host backup repos (modules/services/backup-client.nix).
       # Gated on the host's public key being present: a host without a
@@ -72,8 +72,15 @@
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM5Y64l29rfKiDBGrLDllN6rRzoDeMiyLCaoPN8LYpAH jessie"
           ];
         };
+        # One repo, two transports: the RNS bridge serves this directory and
+        # this ssh entry is the ADR-0015 rollback path. It must stay in sync
+        # with rnshBorg.repoPath (woody/configuration.nix). Previously this
+        # pointed at /mnt/nas/borgbackup/pricklepants (the 2026-11-18 storage
+        # move rewrote every repo path), but the bridge kept serving the
+        # woody-local repo, leaving an empty duplicate on the NAS and a
+        # Filen destination collision for the same basename.
         pricklepants = {
-          path = "/mnt/nas/borgbackup/pricklepants";
+          path = "/var/lib/borgbackup/pricklepants";
           quota = "50G";
           authorizedKeysAppendOnly = [
             (builtins.readFile (../../secrets/common/ssh + "/pricklepants/borg:pricklepants.pub"))
