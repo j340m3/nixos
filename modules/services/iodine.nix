@@ -32,6 +32,11 @@
       config = lib.mkIf cfg.enable {
         sops.secrets."iodine/password" = {
           sopsFile = ../../secrets/services/iodine/secrets.yaml;
+          # The sops file stores a flat `password:` key, but the secret is
+          # named `iodine/password`; sops-nix would otherwise look for
+          # `iodine: { password: ... }` and fail the build with
+          # "the key 'iodine' cannot be found".
+          key = "password";
         };
 
         services.iodine.server = {
