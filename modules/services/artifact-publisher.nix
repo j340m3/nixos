@@ -104,6 +104,13 @@ in
             Nice = 10;
             IOSchedulingClass = "idle";
           };
+          # nix runs against the local store here and resolves the ssh-ng://
+          # substituter stores by spawning `ssh`; the unit PATH had none, so
+          # every fetch logged "Could not find executable 'ssh'". Use the
+          # fleet's rnsh shim (programs.ssh.package), not plain openssh: the
+          # stores are `*-rns` names that only the shim resolves over
+          # Reticulum. On a host without the shim this is plain openssh.
+          path = [ config.programs.ssh.package ];
           script = ''
             set -euo pipefail
             state=${stateDir}
