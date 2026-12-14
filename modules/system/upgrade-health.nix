@@ -8,18 +8,18 @@ _: {
       ...
     }:
     {
-       options.upgradeHealth = {
-         enable = lib.mkEnableOption "roll back the host when systemd reports failed units";
+      options.upgradeHealth = {
+        enable = lib.mkEnableOption "roll back the host when systemd reports failed units";
 
-         rollback = {
-           enable = lib.mkOption {
-             type = lib.types.bool;
-             default = false;
-             description = "Roll back to the previous generation and reboot when a failed unit is detected. When false, only notify.";
-           };
-         };
+        rollback = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "Roll back to the previous generation and reboot when a failed unit is detected. When false, only notify.";
+          };
+        };
 
-         settleDelay = lib.mkOption {
+        settleDelay = lib.mkOption {
           type = lib.types.str;
           default = "5m";
           description = ''
@@ -48,6 +48,14 @@ _: {
           script = ''
             guard=/var/lib/nixos-upgrade-health
             ${pkgs.coreutils}/bin/install -d -m 0755 "$guard"
+            # One check at a time. The boot trigger and the post-upgrade
+            # trigger can land together, and two runs racing on the guard file
+            # would each decide the set was new and page twice.
+            exec 9>"$guard/lock"
+            if ! ${pkgs.util-linux}/bin/flock -n 9; then
+              echo "upgrade-health: another check holds the lock, skipping"
+              exit 0
+            fi
             failed=$(${pkgs.systemd}/bin/systemctl --failed --plain --no-legend)
             # never act on our own past failure. a failed unit survives a
             # nixos-rebuild switch, so on a later good generation this service would
@@ -77,42 +85,61 @@ _: {
               echo "upgrade-health: no failed units, nothing to do"
               exit 0
             fi
-            # the unit name is the first word of the first line. expand it instead of
-            # piping through head and cut: a pipeline that stops reading early can
-            # raise SIGPIPE, and systemd.enableStrictShellChecks turns that into a
-            # failed unit.
-            nl='
-            '
-            first=''${failed%%"$nl"*}
-            unit=''${first%% *}
-            echo "upgrade-health: $unit failed"
-            # one alert per distinct failed set. this check is re-armed after
-            # every successful hourly nixos-upgrade even when nothing changed,
-            # so notifying before this guard meant a single permanently failed
-            # unit produced an alert every hour (woody's
+            # Reduce the list to bare unit names, sorted, so the guard key is
+            # stable when systemd reorders its output and does not include the
+            # free-text description (which would make the "same set" test miss
+            # whenever a unit description changed).
+            failed_units=$(printf '%s\n' "$failed" | ${pkgs.gawk}/bin/awk 'NF { print $1 }' | LC_ALL=C ${pkgs.coreutils}/bin/sort -u)
+            if [ -z "$failed_units" ]; then
+              # healthy: clear the guard, so a later unrelated failure can alert
+              # again instead of being mistaken for the one already handled
+              ${pkgs.coreutils}/bin/rm -f "$guard/rolled-back-from"
+              echo "upgrade-health: no failed units, nothing to do"
+              exit 0
+            fi
+            # one alert per distinct failed set on this host. this check is
+            # re-armed after every successful hourly nixos-upgrade even when
+            # nothing changed, so notifying before this guard meant a single
+            # permanently failed unit produced an alert every hour (woody's
             # NetworkManager-ensure-profiles on 2026-11-23). record the set
             # first; a healthy run clears it, so a relapse alerts again.
-            # the guard is keyed on the failure, not on the generation: an hourly
-            # autoUpgrade mints a new profile link every time even when the store
-            # path is unchanged, so a generation key never matches and the host
-            # would roll back and reboot every hour for as long as the unit is
-            # broken.
-            if [ "$(${pkgs.coreutils}/bin/cat "$guard/rolled-back-from" 2>/dev/null || true)" = "$failed" ]; then
+            # keying on host + sorted units also makes the guard independent of
+            # a generation: an hourly autoUpgrade mints a new profile link every
+            # time even when the store path is unchanged, so a generation key
+            # would never match and the host would alert or roll back forever.
+            key="${config.networking.hostName}:$failed_units"
+            if [ "$(${pkgs.coreutils}/bin/cat "$guard/rolled-back-from" 2>/dev/null || true)" = "$key" ]; then
               echo "upgrade-health: same failed set as last time, already reported, staying quiet"
               exit 0
             fi
             # record the failed units first, so a rollback or notification that
             # itself fails is not retried on every trigger
-            printf '%s\\n' "$failed" > "$guard/rolled-back-from"
+            printf '%s\n' "$key" > "$guard/rolled-back-from"
+            # Only units without an onFailure of their own are collected here.
+            # borg-prune, artifact-publisher and nixos-upgrade each page through
+            # their own notify-telegram dependency; repeating them from this
+            # unit is exactly what produced the duplicate alerts on 2026-12-14.
+            # Everything else goes into one aggregate message.
+            notify_units=()
+            for unit in $failed_units; do
+              if [ -z "$(${pkgs.systemd}/bin/systemctl show -p OnFailure --value "$unit")" ]; then
+                notify_units+=("$unit")
+              fi
+            done
             # notify before deciding about the rollback. this waits for the
             # notification rather than queueing it: a rollback reboots
             # immediately, and systemd stops starting queued jobs during
             # shutdown, so a queued alert is the one alert most likely to be
             # lost. a failing notification is tolerated by the ||, and a hanging
-            # one is bounded by its own DefaultTimeoutStartSec, so it cannot
-            # hold up the rollback indefinitely.
-            ${pkgs.systemd}/bin/systemctl start "notify-telegram@$unit.service" ||
-              echo "upgrade-health: notification for $unit failed, continuing with the rollback"
+            # one is bounded by its own timeout, so it cannot hold up the
+            # rollback indefinitely.
+            if [ "''${#notify_units[@]}" -gt 0 ]; then
+              echo "upgrade-health: notifying for ''${notify_units[*]}"
+              ${config.notifyTelegramFailedUnits} "''${notify_units[@]}" ||
+                echo "upgrade-health: aggregate notification failed, continuing"
+            else
+              echo "upgrade-health: every failed unit owns its own alert, staying quiet"
+            fi
             # opt-in gate: when rollback is disabled, notify once and stay put.
             if [ "${if config.upgradeHealth.rollback.enable then "1" else "0"}" != "1" ]; then
               echo "upgrade-health: rollback disabled, not rolling back"

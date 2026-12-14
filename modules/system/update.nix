@@ -24,6 +24,16 @@
           default = false;
           description = "Enable Comin.";
         };
+        notifyTelegramFailedUnits = lib.mkOption {
+          type = lib.types.package;
+          readOnly = true;
+          internal = true;
+          description = ''
+            Script that sends one Telegram alert naming every unit passed as
+            an argument. upgrade-health aggregates there the failures that do
+            not own an onFailure dependency of their own.
+          '';
+        };
       };
 
       config = {
@@ -31,14 +41,12 @@
           git
         ];
 
-        mesh.openInbound =
-          lib.mkIf config.services.comin.enable
-            [
-              {
-                port = "4242";
-                proto = "any";
-              }
-            ];
+        mesh.openInbound = lib.mkIf config.services.comin.enable [
+          {
+            port = "4242";
+            proto = "any";
+          }
+        ];
 
         services.comin = {
           enable = config.useComin;
@@ -198,6 +206,37 @@
 
         sops.secrets."telegram/group_id" = { };
         sops.secrets."telegram/bot_token" = { };
+
+        # Aggregate sender for upgrade-health: one message for a list of failed
+        # units, mirroring notify-telegram@ but naming every unit and capping
+        # the body once, so a multi-unit failure cannot flood the chat.
+        notifyTelegramFailedUnits = pkgs.writeShellScript "notify-telegram-failed-units" ''
+          set -euo pipefail
+          if [ "$#" -eq 0 ]; then
+            echo "notify-telegram-failed-units: no units given" >&2
+            exit 2
+          fi
+          GROUP_ID=$(${pkgs.coreutils}/bin/cat ${config.sops.secrets."telegram/group_id".path})
+          BOT_TOKEN=$(${pkgs.coreutils}/bin/cat ${config.sops.secrets."telegram/bot_token".path})
+          STATUS=""
+          for unit in "$@"; do
+            exit_code=$(${pkgs.systemd}/bin/systemctl show -p ExecMainStatus --value "$unit" 2>/dev/null || echo "?")
+            STATUS="$STATUS$(printf '%s (exit %s)\n' "$unit" "$exit_code")"
+          done
+          BODY="$({
+            for unit in "$@"; do
+              printf '== %s ==\n' "$unit"
+              ${pkgs.systemd}/bin/systemctl status "$unit" --no-pager 2>/dev/null | ${pkgs.coreutils}/bin/tail -n 6 || true
+              ${pkgs.systemd}/bin/journalctl -u "$unit" -n 8 --no-pager -o short-iso 2>/dev/null || true
+              printf '\n'
+            done
+          } | ${pkgs.coreutils}/bin/tail -c 2800)"
+          MESSAGE="$(printf '%s: %s units failed\n\n%s\n%s' \
+            "${config.networking.hostName}" "$#" "$STATUS" "$BODY")"
+          ${pkgs.curl}/bin/curl -sf --data-urlencode "chat_id=$GROUP_ID" \
+            --data-urlencode "text=$MESSAGE" \
+            "https://api.telegram.org/bot$BOT_TOKEN/sendMessage"
+        '';
 
         # Send an email whenever auto upgrade fails
         systemd.services.nixos-upgrade.onFailure =
