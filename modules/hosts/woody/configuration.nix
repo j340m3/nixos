@@ -163,9 +163,19 @@ in
         #createHome = true;
       };
 
+      # Shared-root layout (recorded 2026-11-27, fleet-security ticket 02):
+      # the SFTP remote path `immich` is the NAS share root
+      # (/volume1/borgbackup), and rclone's sftp-path-override only affects
+      # checksum shell commands — it never selects the mount directory. So
+      # this mount and /mnt/nas/borgbackup deliberately show the same tree.
+      # Separating them needs a NAS-side move of Immich media into
+      # /volume1/borgbackup/immich and the repos into .../repos; that is the
+      # transport/topology decision (ticket 03), not this fix. Everything
+      # that walks the tree is therefore allowlisted: borg-prune and
+      # nas-filen-copy enumerate the declared repos, never a glob.
       fileSystems."/mnt/nas/immich" = inputs.self.lib.rcloneMount {
         device = "immich:immich";
-        sftpPath = "/volume1/borgbackup/immich";
+        sftpShellPath = "/volume1/borgbackup";
         configPath = "/etc/rclone-mnt.conf";
         uid = config.users.users.immich.uid;
         gid = config.users.users.immich.group;
@@ -271,7 +281,7 @@ in
 
       fileSystems."/mnt/nas/paperless" = inputs.self.lib.rcloneMount {
         device = "paperless:paperless";
-        sftpPath = "/volume1/borgbackup/paperless";
+        sftpShellPath = "/volume1/borgbackup/paperless";
         configPath = "/etc/rclone-mnt.conf";
         # Disk, not latency: under "full" every PDF that is read once for OCR
         # stays in the cache (sparse, up to --vfs-cache-max-age=24h) until
@@ -338,19 +348,19 @@ in
       services.gvfs.enable = true;
 
       # Borg repos live on the NAS (improvement session 2026-11-12): one
-      # mount for the repo tree. NOT YET MIGRATED, and this rclone mount is
-      # the wrong transport for a borg repo: rclone's FUSE fsync returns
-      # success without flushing to the remote (cmd/mount/file.go:94,
-      # vfs/file.go:658 both say "we don't do anything except return OK"),
-      # so borg cannot tell that acknowledged segments are still only in
-      # the local cache. A dropped mount surfaces as an I/O error and does
-      # abort the job, but a host crash does not. Migrate over NFS or SMB
-      # before moving any data here; the repo paths in borg-server.nix stay
-      # the same. Prerequisite after provisioning: /volume1/borgbackup/repos
-      # must exist on bergmannnas.
+      # mount for the repo tree, intentionally sharing the NAS share root
+      # with Immich (see the comment above /mnt/nas/immich). NOT YET
+      # MIGRATED, and this rclone mount is the wrong transport for a borg
+      # repo: rclone's FUSE fsync returns success without flushing to the
+      # remote (cmd/mount/file.go:94, vfs/file.go:658 both say "we don't do
+      # anything except return OK"), so borg cannot tell that acknowledged
+      # segments are still only in the local cache. A dropped mount surfaces
+      # as an I/O error and does abort the job, but a host crash does not.
+      # Migrate over NFS or SMB before moving any data here; the repo paths
+      # in borg-server.nix stay the same.
       fileSystems."/mnt/nas/borgbackup" = inputs.self.lib.rcloneMount {
         device = "immich:immich";
-        sftpPath = "/volume1/borgbackup/repos";
+        sftpShellPath = "/volume1/borgbackup";
         configPath = "/etc/rclone-mnt.conf";
         uid = config.users.users.borg.uid;
         gid = toString config.users.groups.borg.gid;
