@@ -1,6 +1,11 @@
 {
   flake.modules.nixos.borg-server =
-    { config, lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       # Explicit allowlist for the units that walk the backup tree. The NAS
       # mount root is shared with Immich media (see the woody mount comments),
@@ -25,7 +30,13 @@
       # Gated on the host's public key being present: a host without a
       # prepared borg keypair gets no repo entry yet (improvement session
       # 2026-11-12).
-      backupHosts = [ "lenny" "rex" "zurg" "slinky" "buzz" ];
+      backupHosts = [
+        "lenny"
+        "rex"
+        "zurg"
+        "slinky"
+        "buzz"
+      ];
       backupRepos = builtins.listToAttrs (
         map
           (host: {
@@ -38,9 +49,11 @@
               ];
             };
           })
-          (builtins.filter
-            (host: builtins.pathExists (../../secrets/common/ssh + "/${host}/borg:${host}.pub"))
-            backupHosts)
+          (
+            builtins.filter (
+              host: builtins.pathExists (../../secrets/common/ssh + "/${host}/borg:${host}.pub")
+            ) backupHosts
+          )
       );
     in
     {
@@ -74,7 +87,8 @@
         #   path = "/var/lib/borgbackup/vaultwarden";
         #   authorizedKeysAppendOnly = [];
         # };
-      } // backupRepos;
+      }
+      // backupRepos;
 
       # nixpkgs generates one bootstrap unit per repo that mkdirs the repo path
       # and then chowns it. On the NAS rclone mount uid/gid are fixed by the
@@ -139,8 +153,9 @@
               fi
             '';
             # Prune failures used to be silent; page through the shared template.
-            onFailure = lib.mkIf config.systemd.services."notify-telegram@".enable
-              [ "notify-telegram@%i.service" ];
+            onFailure = lib.mkIf config.systemd.services."notify-telegram@".enable [
+              "notify-telegram@%i.service"
+            ];
           };
 
           # Cloud copy of the repos: the NAS/woody holds the local copy, Filen
@@ -158,7 +173,13 @@
           nas-filen-copy = {
             description = "Mirror the declared borg repos to Filen";
             path = [ pkgs.rclone ];
-            serviceConfig.Type = "oneshot";
+            serviceConfig = {
+              Type = "oneshot";
+              # Bound the run: a stalled NAS or a slow uplink must not hold the
+              # job (and the uplink) for days. The next daily run resumes
+              # incrementally.
+              RuntimeMaxSec = "4h";
+            };
             script = ''
               set -euo pipefail
               repos=(
@@ -177,6 +198,7 @@
                 name="''${repo##*/}"
                 rclone copy "$repo" "filen:backup/nas-borgbackup/$name" \
                   --config ${config.sops.secrets."filen/postgres.conf".path} \
+                  --exclude '*.partial' --bwlimit 4M \
                   --transfers 8 --stats-one-line --log-level INFO
                 copied=$((copied + 1))
               done
@@ -185,8 +207,52 @@
                 exit 1
               fi
             '';
-            onFailure = lib.mkIf config.systemd.services."notify-telegram@".enable
-              [ "notify-telegram@%i.service" ];
+            onFailure = lib.mkIf config.systemd.services."notify-telegram@".enable [
+              "notify-telegram@%i.service"
+            ];
+          };
+
+          # Immich originals off-site. The share root also holds Immich media,
+          # which the per-repo copy above deliberately skips: upload/ (images
+          # uploaded through Immich) and library/ (external library imports)
+          # are the only irreplaceable trees.
+          # thumbs/, encoded-video/ and profile/ are regenerable derivations;
+          # backups/ is the Immich database dump already pushed by
+          # postgresqlBackup; myfolder/ and .Trash-1000 are not Immich data.
+          # rclone copy never deletes, so the cloud copy is append-only: a bad
+          # local delete cannot propagate. Separate timer and unit so a long
+          # media copy cannot delay the repo mirror before the weekly prune
+          # window.
+          immich-filen-copy = {
+            description = "Mirror Immich originals (upload, library) to Filen";
+            path = [ pkgs.rclone ];
+            serviceConfig = {
+              Type = "oneshot";
+              RuntimeMaxSec = "4h";
+            };
+            script = ''
+              set -euo pipefail
+              config=${config.sops.secrets."filen/postgres.conf".path}
+              copied=0
+              for sub in upload library; do
+                src="/mnt/nas/borgbackup/$sub"
+                if [ ! -d "$src" ]; then
+                  echo "skip: no Immich $sub tree at $src" >&2
+                  continue
+                fi
+                rclone copy "$src" "filen:backup/nas-borgbackup/$sub" \
+                  --config "$config" \
+                  --bwlimit 4M --transfers 8 --stats-one-line --log-level INFO
+                copied=$((copied + 1))
+              done
+              if [ "$copied" -eq 0 ]; then
+                echo "ERROR: neither Immich upload/ nor library/ exists on the NAS" >&2
+                exit 1
+              fi
+            '';
+            onFailure = lib.mkIf config.systemd.services."notify-telegram@".enable [
+              "notify-telegram@%i.service"
+            ];
           };
         };
       systemd.timers.borg-prune = {
@@ -200,6 +266,15 @@
         wantedBy = [ "timers.target" ];
         timerConfig = {
           OnCalendar = "05:30";
+          Persistent = true;
+        };
+      };
+      systemd.timers.immich-filen-copy = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          # An hour after the repo mirror starts, so the two jobs do not share
+          # the uplink at once.
+          OnCalendar = "06:30";
           Persistent = true;
         };
       };
