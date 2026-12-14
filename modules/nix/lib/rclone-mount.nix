@@ -1,7 +1,7 @@
 # rclone FUSE mount factory: the option base shared by every fleet rclone
 # mount (NAS/SFTP mounts on woody + the filen mounts on nextcloud, postgres
 # backup and the jeromeb user aspect), plus a family block for the SFTP/NAS
-# mounts (`sftpPath` set) and a tuning profile for the filen mounts
+# mounts (`sftpShellPath` set) and a tuning profile for the filen mounts
 # (`profile`). Consumers pass their per-mount deltas as `options`, appended
 # verbatim and therefore winning over both blocks — commented-out option
 # strings travel with the deltas where they document tried-and-rejected
@@ -18,7 +18,13 @@
     {
       device, # remote:path passed to rclone, e.g. "immich:immich"
       configPath, # value of config= (rclone connection profile)
-      sftpPath ? null, # set for the NAS/SFTP family; adds their tuning block
+      # Set for the NAS/SFTP family (adds their tuning block). This is
+      # rclone's --sftp-path-override: the *shell* path used for checksum
+      # commands, NOT the mount root. The data path is `device`; putting the
+      # intended directory only here leaves the mount on the remote's default
+      # path (2026-11-27: the immich and borg mounts shared a root for weeks
+      # because of exactly that).
+      sftpShellPath ? null, # e.g. "/volume1/borgbackup/paperless"
       profile ? null, # "filen-service" | "filen-user"; filen backend tuning
       cacheMode ? "full", # vfs-cache-mode; "writes" keeps read-only opens uncached
       uid ? null, # FUSE uid (toString'd); null for root mounts
@@ -53,8 +59,8 @@
       fsType = "rclone";
       options =
         assert lib.assertMsg (
-          sftpPath == null || profile == null
-        ) "rcloneMount: sftpPath and profile are mutually exclusive";
+          sftpShellPath == null || profile == null
+        ) "rcloneMount: sftpShellPath and profile are mutually exclusive";
         [
           "nodev"
           "allow_other"
@@ -64,11 +70,11 @@
           "x-systemd.requires=network-online.target"
           "x-systemd.after=network-online.target"
         ]
-        ++ lib.optionals (sftpPath != null) [
+        ++ lib.optionals (sftpShellPath != null) [
           "noauto"
           "x-systemd.automount"
           "dir-cache-time=24h"
-          "sftp-path-override=${sftpPath}"
+          "sftp-path-override=${sftpShellPath}"
           "vfs-fast-fingerprint"
           "vfs-cache-min-free-space=10G"
           "vfs-cache-max-age=24h"

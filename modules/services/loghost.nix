@@ -99,7 +99,7 @@ in
 
       fileSystems."/mnt/nas/rsyslog" = inputs.self.lib.rcloneMount {
         device = "rsyslog:rsyslog";
-        sftpPath = "/volume1/borgbackup/rsyslog";
+        sftpShellPath = "/volume1/borgbackup/rsyslog";
         configPath = "/etc/rclone-mnt.conf";
         options = [
           #"_netdev"
