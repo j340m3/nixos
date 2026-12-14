@@ -21,6 +21,7 @@ in
         "rex"
         "slinky"
         "buzz"
+        "zurg"
       ];
       logDir = "/persist/rsyslog";
       maxAge = 48 * 60 * 60; # 48h staleness threshold
@@ -78,6 +79,10 @@ in
           Unit = "log-watchdog.service";
           OnCalendar = "daily";
           RandomizedDelaySec = "15m";
+          # The service is skipped when the telegram token is not rendered
+          # yet at fire time. Catch a missed daily run after boot instead of
+          # waiting another day.
+          Persistent = true;
         };
         wantedBy = [ "timers.target" ];
       };

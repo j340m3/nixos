@@ -61,7 +61,8 @@ let
     };
     zurg = {
       ip = "10.0.0.10";
-      monitor = true;
+      # Intentionally offline; see log-watchdog's expectedOff too.
+      monitor = false;
     };
   };
 
