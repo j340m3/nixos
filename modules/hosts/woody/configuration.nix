@@ -231,8 +231,11 @@ in
       # 2026-12-14 and took the web/consumer units down with it (they are
       # PartOf= it). Rebuilding the schedule from the configured beat entries
       # is safe, so verify it before every start and move a broken DB aside
-      # instead of crash-looping until someone notices.
-      systemd.services.paperless-scheduler.serviceConfig.ExecStartPre = lib.mkAfter ''
+      # instead of crash-looping until someone notices. This belongs in
+      # preStart, not serviceConfig.ExecStartPre: the latter is a list of
+      # command lines, so a multiline string becomes a bogus second
+      # ExecStartPre and systemd rejects the whole unit.
+      systemd.services.paperless-scheduler.preStart = lib.mkBefore ''
         db=${config.services.paperless.dataDir}/celerybeat-schedule.db
         if [ -e "$db" ] && [ "$(${pkgs.sqlite}/bin/sqlite3 "$db" 'PRAGMA quick_check;' 2>/dev/null)" != "ok" ]; then
           stamp=$(${pkgs.coreutils}/bin/date +%Y%m%d-%H%M%S)
