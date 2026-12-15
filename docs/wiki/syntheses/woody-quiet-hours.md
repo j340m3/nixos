@@ -44,17 +44,21 @@ and as the fallback if the BIOS ignores RAPL writes.
 - `thermald --adaptive` may adjust power limits. It is a safety daemon, so
   the module leaves it running and re-applies the cap on a 15-minute timer.
 
-The module therefore stops `auto-cpufreq` for the window and starts it again
-at the end; `thermald` stays up.
+The module therefore stops `auto-cpufreq` while the cap is active and starts it
+again at the end of a window; `thermald` stays up.
 
 ## The window
 
-22:00–07:00 local time, every day. At 22:00 the enter unit writes PL1 18 W,
-PL2 28 W, disables turbo, and sets the safety target to 75 °C. At 07:00 the
-leave unit restores 35 W / 60 W, re-enables turbo, restores the 100 °C target,
-and starts `auto-cpufreq` again.
+Originally 22:00–07:00 local time. [ADR-0023](../../adr/0023-woody-always-capped.md)
+changed woody to `quietHours.always = true` (2026-12-15), so the cap now runs
+around the clock: PL1 18 W, PL2 28 W, turbo disabled, and the safety target
+75 °C (or the 60 °C fallback).
 
-Timers and units:
+In always mode the enter/leave timers and the restore unit are not installed.
+The ensure unit runs every 15 minutes and at boot +3 minutes and re-applies the
+cap if it drifted.
+
+In the original window mode (still available when `always = false`):
 
 | Unit | Trigger | Action |
 |---|---|---|
@@ -62,7 +66,7 @@ Timers and units:
 | `quiet-hours-leave.timer` | 07:00 | unconditional leave |
 | `quiet-hours-ensure.timer` | every 15 min + boot +3 min | enter only if inside the window and values drifted |
 
-The ensure unit is intentionally inert outside the window, so
+The ensure unit is intentionally inert outside the window in that mode, so
 `systemctl start quiet-hours-enter` (daytime silencing) is not undone by the
 scheduler; `systemctl start quiet-hours-leave` restores.
 
@@ -86,6 +90,6 @@ plain definition, which blocked the override; it is now `lib.mkDefault`.
 
 - Confirm after activation that `constraint_0_power_limit_uw` really reads
   18 W and the fan drops; otherwise the fallback is the 60 °C target.
-- If 18 W is still audible, lower PL1 to 12–15 W. If it is too slow during
-  the day, the window is the only thing to change.
+- If 18 W is still audible, lower PL1 to 12–15 W. If it is too slow, set
+  `quietHours.always = false` to restore the 22:00–07:00 window.
 - `swww`/`awww` and other slinky follow-ups are unrelated.

@@ -563,10 +563,11 @@ in
 
       };
 
-      # ADR 0022: 22:00–07:00 the fan is the only noise source in the living
-      # room; cap the package instead of throttling on temperature. The
-      # aspect stops auto-cpufreq for the window and restores it at 07:00.
+      # ADR 0022: the fan is the only noise source in the living room; cap
+      # the package instead of throttling on temperature. ADR 0023: apply it
+      # around the clock, not just 22:00–07:00.
       quietHours.enable = true;
+      quietHours.always = true;
       # services.ollama = {
       #   enable = true;
       #   acceleration = false;
@@ -811,9 +812,9 @@ in
         #enable = true;
         # allowReboot  = true;
         dates = "hourly";
-        # ADR 0022: a POST reboot is the loudest thing this box does. On the
-        # fleet default (22:00–08:00) it lands inside the quiet window; woody
-        # reboots before the window instead, while the room is still in use.
+        # ADR 0022: a POST reboot is the loudest thing this box does; keep
+        # woody's reboot window at 20:00–22:00 (the cap is always-on per
+        # ADR 0023, but the reboot schedule is unchanged).
         rebootWindow = {
           lower = "20:00";
           upper = "22:00";

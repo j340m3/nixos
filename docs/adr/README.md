@@ -25,6 +25,7 @@
 | [0020](0020-keep-flake-lock-local.md) | Keep flake.lock local; keep flake.nix tracked | accepted | 2026-11-22 |
 | [0021](0021-rns-borg-test-harness.md) | Offline test harness for borg over Reticulum | accepted | 2026-11-27 |
 | [0022](0022-woody-quiet-hours.md) | Quiet hours for woody | accepted | 2026-11-27 |
+| [0023](0023-woody-always-capped.md) | Always-on power cap for woody | accepted | 2026-12-15 |
 
 All ADRs were backfilled on 2026-10-15 from existing code and
 docs; dates are the original decision/implementation dates from git history

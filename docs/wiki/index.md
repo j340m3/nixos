@@ -500,10 +500,11 @@ reporting layer.
 
 ## Woody quiet hours (2026-11-27)
 
-Purpose: silence the living-room host overnight without moving it or stalling
-fleet updates. Decision in
-[ADR-0022](../../docs/adr/0022-woody-quiet-hours.md); the firmware/thermal
-facts and module mechanics are in the
+Purpose: silence the living-room host without moving it or stalling fleet
+updates. Decision in
+[ADR-0022](../../docs/adr/0022-woody-quiet-hours.md), superseded by
+[ADR-0023](../../docs/adr/0023-woody-always-capped.md) (always-on cap); the
+firmware/thermal facts and module mechanics are in the
 [synthesis](syntheses/woody-quiet-hours.md).
 
 ## GL-MT300N-V2 travel router: Liminix vs OpenWrt 25.12 (2026-12-02)
